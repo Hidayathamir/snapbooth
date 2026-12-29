@@ -8,6 +8,10 @@ on Linux. For Android Studio, run `npm run android:sync` and open `android/`.
 The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`.
 It bundles the local `dist` folder, including the background model. It does
 not connect to the Wi-Fi preview server. Browser and app drafts are separate.
+The version is in package.json and shows at the bottom of the page. Before you
+share a new APK, run `npm version 1.2.0 --no-git-tag-version` with a higher
+number. Android does not install a lower version over a higher one.
+
 The app saves PNG and GIF files to Pictures/Snapbooth, videos to
 Movies/Snapbooth and PDF files to Download/Snapbooth. Android 9 and older ask you to select a folder.
 The Back button closes one screen at a time. On the main screen, it moves the

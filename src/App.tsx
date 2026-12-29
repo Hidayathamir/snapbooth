@@ -49,7 +49,7 @@ export default function App() {
       />
       <footer>
         <ShieldCheck size={17} />
-        Your photos stay on this device
+        Your photos stay on this device · v{__VERSION__}
       </footer>
     </main>
   );

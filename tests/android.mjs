@@ -1,6 +1,7 @@
 // Run with a debug APK already open on an Android emulator.
 import { _android as android } from "playwright";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 const devices = await android.devices();
 try {
@@ -15,6 +16,12 @@ try {
   let page = await webview.page();
   page.setDefaultTimeout(10000);
   await page.getByText("Start camera", { exact: true }).waitFor();
+  const { version } = JSON.parse(await readFile("package.json", "utf8"));
+  await page.getByText(`v${version}`).waitFor({ state: "attached" });
+  const installed = (
+    await emulator.shell("dumpsys package com.snapbooth.app")
+  ).toString();
+  assert(installed.includes(`versionName=${version}\n`));
   const state = await page.evaluate(async () => {
     const assets = await Promise.all(
       [

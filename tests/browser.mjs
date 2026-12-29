@@ -38,6 +38,8 @@ try {
       await page.getByRole("button", options).click();
     };
     const field = (name) => reveal(page.getByLabel(name, { exact: true }));
+    const { version } = JSON.parse(await readFile("package.json", "utf8"));
+    await page.getByText(`v${version}`).waitFor();
     await page.context().grantPermissions([]);
     await click("Start camera");
     await page.getByRole("alert").waitFor();
