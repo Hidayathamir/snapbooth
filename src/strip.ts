@@ -76,3 +76,18 @@ export function paint(
     }
   });
 }
+
+/** Small pictures that show what each filter does. */
+export function filterPreviews(shot: HTMLCanvasElement) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 184;
+  canvas.height = 138;
+  const c = canvas.getContext("2d", { willReadFrequently: true })!;
+  return filters.map((filter) => {
+    c.drawImage(shot, 0, 0, 184, 138);
+    const pixels = c.getImageData(0, 0, 184, 138);
+    tint(pixels.data, filter);
+    c.putImageData(pixels, 0, 0);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  });
+}

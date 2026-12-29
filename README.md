@@ -14,7 +14,7 @@ number. Android does not install a lower version over a higher one.
 
 The app saves PNG and GIF files to Pictures/Snapbooth, videos to
 Movies/Snapbooth and PDF files to Download/Snapbooth. Android 9 and older ask you to select a folder.
-The Back button closes one screen at a time. On the main screen, it moves the
+The Back button goes back one step. On the home screen, it moves the
 app to the background. Android can still close background apps, so save a draft
 if you want to continue later.
 The camera works offline after you allow camera access. Test on an emulator
@@ -24,31 +24,35 @@ Rebuild after changing web code. Keep the same signing key for updates.
 
 ## Browser
 
-Run `npm ci` and `npm run dev`. Open the local URL and allow camera
-access, or select multiple photos at once. The first replaces the selected
-slot. The rest fill empty slots in order. Use HTTPS outside localhost.
+Run `npm ci` and `npm run dev`. Open the local URL. Use HTTPS outside
+localhost, because the camera needs it.
 
-Tap the expand icon beside the timer to enter full screen. Rotate your
-phone sideways for a larger preview. The camera keeps the 4:3 crop.
-Use the same button or Escape to return. Closing the camera or completing
-the strip also exits full screen. Browsers without native full screen
-use the available window.
-Choose three or four slots. Select a thumbnail to replace it. Select
-Customize to change the filter and frame, then select Save photo.
-Back to photos keeps the styling. Undo and Redo cover recent photo and
-design changes (up to 20 steps, fewer for large photos). Reset or reload
-clears the working session and history.
+The app has one job on each screen:
+
+1. Home: choose three or four photos, then the camera or your gallery. You can
+   also continue the last strip or open a draft.
+2. Shoot: one tap takes all the missing photos. Close the camera with X or
+   Escape. Turn the phone sideways for another layout. Photos are always 4:3.
+3. Check: select a photo to retake, crop, adjust or replace it, or to change
+   its background.
+4. Decorate: template, layout, text, filter and stickers.
+5. Save: photo, share, video, GIF, draft and print.
+
+Each screen has one filled button, which is the next step. An amber outline
+shows what is selected. Back keeps your photos and design. Undo and Redo cover
+recent changes (up to 20 steps, fewer for large photos). The app asks before
+it deletes photos. A reload in the browser clears the open strip.
 
 Save draft stores your project in this browser at the current site address.
-It includes original photos, any hidden fourth slot, crops, backgrounds
-and styling. Anyone using this browser profile can open it. To resume,
-open the same address, select Drafts, and open one. You can keep many
-drafts. Save draft changes the open draft, and Save as new makes a copy.
-Each draft can be renamed or deleted. Reset clears the open session but
-does not delete drafts. Clearing site data removes all drafts.
+It includes original photos, any hidden fourth photo, crops, backgrounds
+and styling. Anyone using this browser profile can open it. To resume, open
+the same address and select the draft on the home screen. You can keep many
+drafts, and rename or delete each one. Save changes to draft updates the open
+draft, and Save as new draft makes a copy. A new strip does not delete drafts.
+Clearing site data removes all drafts.
 
-Drag thumbnails or use the arrows to reorder. Photo adjustments apply
-to the selected photo. Customize shows sample templates using your first
+Drag thumbnails or use the arrows to reorder. Adjust applies
+to the selected photo. Decorate shows sample templates using your first
 two photos. There are 26 templates in four groups. You can change:
 
 - the title, subtitle and colors of a template
@@ -60,11 +64,11 @@ PNG saves the full composition. GIF cycles through individual photos
 with your template, caption, stickers and filter at 850 ms per frame.
 
 The Android app also saves the open session automatically. If Android closes
-the app, select Continue at the next start. Reset removes this copy. The
+the app, select Continue at the next start. A new strip or the delete button removes this copy. The
 website does not do this, because other people can use the same browser.
 
-Turn on Video clip at the camera to record the last 3 seconds before each
-photo. Customize → More then shows Save video and Share video. The clips play
+Turn on Clip at the camera to record the last 3 seconds before each
+photo. The Save step then shows Save video and Share video. The clips play
 together in the strip, with your crops, colors and background, and stop on
 the finished photos. The video is an MP4 without sound. It needs a browser
 with WebCodecs. Clips stay on your device and are saved in drafts.
@@ -74,7 +78,7 @@ PNG. Choose WhatsApp and a recipient, then confirm in WhatsApp. This needs
 a secure browser context and file sharing support. If WhatsApp is missing,
 save the photo and attach it to a chat. No public photo link is created.
 
-In Customize, open Print layout. Choose 4R (4 × 6 inches), 5R (5 × 7
+On the Save step, open Print. Choose 4R (4 × 6 inches), 5R (5 × 7
 inches), or A4. Preview one, two, or four copies with optional cut marks.
 Save the PDF and print at actual size on matching paper. Snapbooth
 selects the page orientation and reserves 8 mm margins around the photos.
@@ -84,11 +88,10 @@ For GitHub Pages, use the Pages static site workflow with `npm ci` and
 `npm run build` before upload. Set the artifact path to `dist`.
 No hosting or repository credentials are required for local use.
 
-Use Take all to fill the remaining empty slots with a 3, 5 or 10 second timer
-per photo. Cancel keeps completed shots. Select a photo to drag, zoom,
-or change its background. For low-light selfies, switch Flash on in the
-front camera preview. It shows a white screen for about half a second
-before each shot. It does not change device brightness or use the rear LED.
+The timer is 3, 5 or 10 seconds for each photo. Stop keeps the photos that are
+already taken. For low-light selfies, switch Flash on at the front camera. It
+shows a white screen for about half a second before each photo. It does not
+change device brightness or use the rear LED.
 Select Original to restore the background.
 Changes apply after capture. AI can miss hair, small faces, or dark clothing.
 

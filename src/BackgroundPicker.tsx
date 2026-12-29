@@ -80,8 +80,7 @@ export default function BackgroundPicker({
     }
   }
   return (
-    <details className="backdrops">
-      <summary>Photo background · {bg?.name ?? "Original"}</summary>
+    <div className="tool-panel backdrops">
       <fieldset disabled={busy}>
         <label className="flex gap-2 items-center min-h-11">
           <input
@@ -131,6 +130,6 @@ export default function BackgroundPicker({
         {progress ||
           "Photos stay on your device. The first change may take a few seconds."}
       </p>
-    </details>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { marks, papers, sheet, printPDF } from "./print";
+import { Printer } from "lucide-react";
 import { saveFile } from "./files";
 
 export default function PrintPanel({
@@ -63,10 +64,15 @@ export default function PrintPanel({
   }
   return (
     <details
-      className="backdrops print-panel"
+      className="print-panel"
       onToggle={(e) => toggle(e.currentTarget.open)}
     >
-      <summary>Print layout</summary>
+      <summary>
+        <Printer />
+        <span>
+          Print <small>Makes a PDF with cut marks</small>
+        </span>
+      </summary>
       {open && (
         <fieldset disabled={saving} className="grid gap-3 pb-2">
           <label>
@@ -104,7 +110,7 @@ export default function PrintPanel({
             Print on the selected paper at actual size (100%). Turn off “Fit to
             page”.
           </p>
-          <button className="primary" onClick={download}>
+          <button className="outlined" onClick={download}>
             {saving ? "Preparing…" : "Save PDF"}
           </button>
           {saved && <p role="status">{saved}</p>}

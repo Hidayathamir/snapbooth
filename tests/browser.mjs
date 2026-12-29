@@ -20,7 +20,7 @@ try {
     });
     page.on("pageerror", (e) => unexpected.push(e.message));
     await page.goto("http://localhost:4173");
-    // Opens the Customize tab that contains the control.
+    // Opens the Decorate tab that contains the control.
     const reveal = async (control) => {
       const tab = await control
         .first()
@@ -37,58 +37,72 @@ try {
       );
       await page.getByRole("button", options).click();
     };
+    // A row on the Save step has a name and a short description.
+    const way = (name) =>
+      page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    const at = (title) =>
+      page.getByRole("heading", { name: title, exact: true }).waitFor();
+    const gallery = page.getByLabel("Photos from your gallery");
     const field = (name) => reveal(page.getByLabel(name, { exact: true }));
     const { version } = JSON.parse(await readFile("package.json", "utf8"));
     await page.getByText(`v${version}`).waitFor();
     await page.context().grantPermissions([]);
-    await click("Start camera");
+    await click("Take photos");
     await page.getByRole("alert").waitFor();
     await page.context().grantPermissions(["camera"]);
+    await click("Take photos");
     await click("Full screen");
-    await page.locator(".viewfinder.expanded").waitFor();
-    await click("Exit full screen");
+    await page.waitForFunction(() => !!document.fullscreenElement);
+    await click("Close camera");
     await page.waitForFunction(() => !document.fullscreenElement);
-    await click("Start camera");
-    await click("Full screen");
-    await page.locator(".viewfinder.expanded").waitFor();
-    const finder = await page.locator(".finder").boundingBox();
-    assert(Math.abs(finder.width / finder.height - 4 / 3) < 0.01);
-    const timer = page.getByLabel("Camera timer");
-    for (const duration of ["5", "10"]) {
-      await timer.selectOption(duration);
-      await click("Take all (4)");
+    await click("Take photos");
+    const lens = await page.locator(".lens").boundingBox();
+    assert(Math.abs(lens.width / lens.height - 4 / 3) < 0.01);
+    for (const [before, after] of [
+      [3, 5],
+      [5, 10],
+    ]) {
+      await click(`Timer: ${before} seconds`);
+      await click("Take 4 photos");
       await page
-        .locator(".finder strong")
-        .filter({ hasText: duration })
+        .locator(".count")
+        .filter({ hasText: String(after) })
         .waitFor();
-      assert(await timer.isDisabled());
-      await click("Cancel");
+      assert(
+        await page
+          .getByRole("button", { name: `Timer: ${after} seconds` })
+          .isDisabled(),
+      );
+      await click("Stop");
     }
-    await timer.selectOption("3");
+    await click("Timer: 10 seconds");
     const flash = page.getByRole("button", { name: "Screen flash" });
     assert.equal(await flash.getAttribute("aria-pressed"), "false");
     await flash.click();
+    await click("Take all photos with one tap");
     await click("Take photo");
-    await click("Cancel");
+    await click("Stop");
     await click("Take photo");
     await page.locator(".screen-flash").waitFor();
-    await page.locator(".paper canvas").waitFor();
+    await page.locator(".progress canvas").waitFor();
     assert.equal(await page.locator(".screen-flash").count(), 0);
+    await click("Take all photos with one tap");
     if (width === 375) {
       const clip = page.getByRole("button", { name: "Video clip" });
       assert.equal(await clip.getAttribute("aria-pressed"), "false");
       await clip.click();
       await page.screenshot({ path: "/tmp/opencode/cam-375.png" });
-      await click("Take all (3)");
-      await page.locator(".paper canvas").nth(1).waitFor();
-      await click("Cancel");
-      assert.equal(await page.locator(".paper canvas").count(), 2);
-      await click("Take all (2)");
+      await click("Take 3 photos");
+      await page.locator(".progress canvas").nth(1).waitFor();
+      await click("Stop");
+      assert.equal(await page.locator(".progress canvas").count(), 2);
+      await click("Take 2 photos");
       await page.locator(".paper canvas").nth(3).waitFor({ timeout: 9500 });
       await page.locator("video").waitFor({ state: "detached" });
       // The first photo has no clip, and the other three have one.
       assert.equal(await page.locator(".clip-mark").count(), 3);
-      await click("Customize & save");
+      await click("Decorate");
+      await click("Save & share");
       const inspect = async (path) => {
         const data = await readFile(path);
         assert.equal(data.toString("ascii", 4, 8), "ftyp");
@@ -147,19 +161,26 @@ try {
       await film.saveAs("/tmp/opencode/strip.mp4");
       // A draft keeps the clips.
       page.once("dialog", (dialog) => dialog.accept());
-      await click("Save draft");
-      await click("Drafts (1)");
+      await way("Save draft");
+      await page.getByText(/^Saved draft “/).waitFor();
       await page.reload();
-      await click("Drafts (1)");
       await page.getByRole("button", { name: /^Open / }).click();
-      await click("Back to photos");
+      await at("Decorate");
+      await click("Back");
       assert.equal(await page.locator(".clip-mark").count(), 3);
-      await click("Drafts (1)");
+      await click("Back");
       page.once("dialog", (dialog) => dialog.accept());
-      await page.getByRole("button", { name: /^Delete / }).click();
+      await page
+        .locator(".drafts")
+        .getByRole("button", { name: /^Delete / })
+        .click();
       await page.locator(".drafts").waitFor({ state: "detached" });
-      await click("Reset");
-      await click("Start camera");
+      // A new strip asks before it deletes the open photos.
+      page.once("dialog", (dialog) => dialog.dismiss());
+      await click("Take photos");
+      assert.equal(await page.locator(".continue canvas").count(), 4);
+      page.once("dialog", (dialog) => dialog.accept());
+      await click("Take photos");
     }
     await page.waitForFunction(
       () => document.querySelector("video")?.srcObject?.active,
@@ -172,13 +193,15 @@ try {
     );
     await click("Close camera");
     await page.waitForFunction(() => window.track.readyState === "ended");
-    await page.waitForFunction(
-      () =>
-        !document.fullscreenElement &&
-        !document.querySelector(".viewfinder.expanded"),
-    );
-    await click("Reset");
-    assert(await page.getByText("Add 4 more photos").isDisabled());
+    await page.waitForFunction(() => !document.fullscreenElement);
+    if (width === 1280) {
+      // The first photo is still there. Delete the strip.
+      await at("Check photos");
+      await click("Back");
+      page.once("dialog", (dialog) => dialog.accept());
+      await click("Delete last strip");
+    }
+    await page.locator(".continue").waitFor({ state: "detached" });
     const upload = async (...colors) => {
       const files = colors.map((color) => {
         const buffer = Buffer.from(
@@ -186,28 +209,27 @@ try {
         );
         return { name: `${color}.svg`, mimeType: "image/svg+xml", buffer };
       });
-      await page.locator(".actions input[type=file]").setInputFiles(files);
-      await page.waitForFunction(
-        () => !document.querySelector(".actions button").disabled,
-      );
+      await gallery.setInputFiles(files);
+      await page.locator(".action-bar button:enabled").first().waitFor();
     };
-    await page.locator("input[type=file]").setInputFiles({
+    await gallery.setInputFiles({
       name: "portrait.svg",
       mimeType: "image/svg+xml",
       buffer: Buffer.from(
         `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="240"><rect width="120" height="240" fill="blue"/><rect width="120" height="60" fill="red"/></svg>`,
       ),
     });
-    await click("Photo 1, replace");
+    await click("Photo 1");
+    await click("Crop");
     const preview = page.locator(".finder canvas");
     const sample = () =>
       preview.evaluate((c) =>
         Array.from(c.getContext("2d").getImageData(50, 50, 1, 1).data),
       );
     assert.deepEqual(await sample(), [0, 0, 255, 255]);
-    await click("Fit");
+    await click("Show whole photo");
     assert.deepEqual(await sample(), [255, 255, 255, 255]);
-    await click("Fill");
+    await click("Fill frame");
     const box = await preview.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 4);
     await page.mouse.down();
@@ -216,9 +238,11 @@ try {
     assert.deepEqual(await sample(), [255, 0, 0, 255]);
     await page.getByRole("slider").press("End");
     assert.equal(await page.getByRole("slider").inputValue(), "3");
-    await click("Reset");
+    await click("Back");
+    page.once("dialog", (dialog) => dialog.accept());
+    await click("Delete last strip");
     await upload("red", "yellow", "blue", "purple");
-    await click("Photo 2, replace");
+    await click("Photo 2");
     await upload("green");
     await page
       .locator(".paper button")
@@ -229,14 +253,14 @@ try {
       "true",
     );
     await click("Move earlier");
-    await page.getByText("Photo adjustments").click();
+    await click("Adjust");
     await page.getByLabel("Brightness").fill("0");
     assert.deepEqual(await sample(), [0, 0, 0, 255]);
     await click("Reset adjustments");
     assert.deepEqual(await sample(), [255, 0, 0, 255]);
     for (const count of [3, 4]) {
       await click(`${count} photos`);
-      await click("Customize & save");
+      await click("Decorate");
       const pixel = (y) =>
         page
           .locator("canvas")
@@ -320,9 +344,9 @@ try {
       await page.locator("#tab-Template").press("ArrowLeft");
       assert.equal(
         await page.locator("[role=tabpanel]:visible").getAttribute("id"),
-        "panel-More",
+        "panel-Stickers",
       );
-      for (const name of ["Text", "Photo", "Stickers", "More"]) {
+      for (const name of ["Layout", "Text", "Filter", "Stickers"]) {
         await page.locator(`#tab-${name}`).click();
         assert.equal(await page.locator("[role=tabpanel]:visible").count(), 1);
         if (count === 3)
@@ -354,17 +378,21 @@ try {
       await (await field("Caption")).fill("Our day");
       await click("Add Hearts");
       const gifEvent = page.waitForEvent("download");
-      await click("Save GIF");
+      await click("Save & share");
+      await way("Save GIF");
       const gifData = await readFile(await (await gifEvent).path());
       assert.equal(gifData.toString("ascii", 0, 6), "GIF89a");
       assert.equal(gifData.readUInt16LE(6), 600);
       assert.equal(gifData.readUInt16LE(8), 545);
       assert.equal(gifData.toString("hex").split("21f904").length - 1, count);
-      // Another tab deselects the sticker, and a tap selects it again.
+      await page.getByText("GIF saved.").waitFor();
+      await click("Back");
+      // The Save step deselects the sticker, and a tap selects it again.
       await click("Move Hearts 1");
       await click("Remove sticker");
       await (await field("Caption")).fill("");
       assert.deepEqual(await pixel(100), [255, 0, 0, 255]);
+      await click("Save & share");
       await page.evaluate(() => {
         const c = document.querySelector("canvas");
         c.toBlob = (cb) => {
@@ -374,12 +402,13 @@ try {
       });
       await click("Save photo");
       const event = page.waitForEvent("download");
-      await click("Retry");
+      await click("Try again");
       const download = await event;
       assert.match(
         download.suggestedFilename(),
         /^snapbooth-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.png$/,
       );
+      await page.getByRole("button", { name: "Photo saved" }).waitFor();
       const data = await readFile(await download.path());
       assert.equal(data.readUInt32BE(16), 1200);
       assert.equal(data.readUInt32BE(20), count === 3 ? 2630 : 3480);
@@ -399,7 +428,7 @@ try {
         };
       });
       await click("Share");
-      await page.getByText(/File sharing is unavailable/).waitFor();
+      await page.getByText(/File sharing is not available/).waitFor();
       assert.equal(await page.evaluate(() => window.shared), undefined);
       await page.evaluate(() => {
         navigator.canShare = () => true;
@@ -419,15 +448,13 @@ try {
       });
       await click("Share");
       await page.waitForFunction(
-        () => !document.querySelector(".editor button").disabled,
+        () => !document.querySelector(".save-main button").disabled,
       );
       assert.equal(
-        await page.getByText(/File sharing is unavailable/).count(),
+        await page.getByText(/File sharing is not available/).count(),
         0,
       );
-      await (
-        await reveal(page.getByText("Print layout", { exact: true }))
-      ).click();
+      await page.locator(".print-panel summary").click();
       await page
         .getByLabel("Paper size")
         .selectOption(count === 3 ? "A4" : "4 × 6 in (4R)");
@@ -446,12 +473,13 @@ try {
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       );
-      await click("Back to photos");
+      await click("Back");
+      await click("Back");
     }
-    await click("Customize & save");
+    await click("Decorate");
     await click("Love Letter");
     const image = () =>
-      page.locator(".print-preview canvas").evaluate((c) => c.toDataURL());
+      page.locator(".stage canvas").evaluate((c) => c.toDataURL());
     const changes = async (action) => {
       const before = await image();
       await action();
@@ -538,6 +566,32 @@ try {
     const undone = await handle.boundingBox();
     assert(Math.abs(undone.x - from.x) < 3);
     for (let i = 0; i < 3; i++) await click("Redo");
+    // Two moves before the next redraw must both count.
+    const jump = await handle.evaluate((e) => {
+      const box = e.getBoundingClientRect();
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      e.setPointerCapture = () => {};
+      const send = (type, by) =>
+        e.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            isPrimary: true,
+            pointerId: 1,
+            clientX: x,
+            clientY: y + by,
+          }),
+        );
+      send("pointerdown", 0);
+      send("pointermove", 10);
+      send("pointermove", 20);
+      send("lostpointercapture", 20);
+      delete e.setPointerCapture;
+      return y + 20;
+    });
+    await page.waitForTimeout(100);
+    const jumped = await handle.boundingBox();
+    assert(Math.abs(jumped.y + jumped.height / 2 - jump) < 3);
+    await click("Undo");
     await handle.click();
     await click("Remove sticker");
     await page.screenshot({ path: `/tmp/opencode/ed-${width}.png` });
@@ -567,7 +621,7 @@ try {
     await picture.waitFor();
     await page.waitForTimeout(100);
     const [covered, clear] = await page
-      .locator(".print-preview canvas")
+      .locator(".stage canvas")
       .evaluate((c) => {
         const at = (x) =>
           Array.from(c.getContext("2d").getImageData(x, 110, 1, 1).data);
@@ -583,17 +637,28 @@ try {
     });
     await page.getByText(/Could not read the picture/).waitFor();
     await page.screenshot({ path: `/tmp/opencode/stk-${width}.png` });
-    await click("Save draft");
-    await told("Saved “Our own title”.");
+    const home = async () => {
+      for (let i = 0; !(await page.locator(".home").count()); i++) {
+        assert(i < 4, "Back does not go home");
+        await click("Back");
+      }
+    };
+    await click("Save & share");
+    await way("Save draft");
+    await told("Saved draft “Our own title”.");
     // A second save changes the same draft.
-    await click("Save draft");
+    await way("Save changes to draft");
     await told("Saved changes to “Our own title”.");
-    await click("Drafts (1)");
+    await home();
     await click("Rename Our own title");
     await told("Renamed to “Family album”.");
+    await click("Continue");
+    await click("Decorate");
     await (await field("Title")).fill("Second");
-    await click("Save as new");
-    await told("Saved “Second”.");
+    await click("Save & share");
+    await way("Save as new draft");
+    await told("Saved draft “Second”.");
+    await home();
     assert.equal(await page.locator(".drafts li").count(), 2);
     assert.equal(await page.locator(".drafts img").count(), 2);
     await page.screenshot({ path: `/tmp/opencode/dr-${width}.png` });
@@ -603,33 +668,23 @@ try {
       ),
     );
     await page.reload();
-    await click("Drafts (2)");
     await click("Open Second");
     await told("Opened “Second”");
-    assert.equal(
-      await page.getByLabel("Title", { exact: true }).inputValue(),
-      "Second",
-    );
-    await click("Drafts (2)");
+    assert.equal(await (await field("Title")).inputValue(), "Second");
+    await home();
     await click("Open Family album");
     await told("Opened “Family album”");
-    assert.equal(
-      await page.getByLabel("Caption", { exact: true }).inputValue(),
-      "Family day",
-    );
+    assert.equal(await (await field("Caption")).inputValue(), "Family day");
     assert.equal(
       await page
-        .getByRole("button", { name: "Love Letter" })
+        .getByRole("button", { name: "Love Letter", includeHidden: true })
         .getAttribute("aria-pressed"),
       "true",
     );
     await page.waitForTimeout(100);
     assert.notEqual(decorated, withHeart);
     assert.equal(await image(), decorated);
-    assert.equal(
-      await page.getByLabel("Title", { exact: true }).inputValue(),
-      "Our own title",
-    );
+    assert.equal(await (await field("Title")).inputValue(), "Our own title");
     // A draft from an older version has only sticker names.
     await page.evaluate(
       () =>
@@ -656,16 +711,16 @@ try {
         }),
     );
     await page.reload();
-    await click("Drafts (1)");
     await click("Open Saved draft");
+    await page.locator("#tab-Stickers").click();
     await page.getByRole("button", { name: "Move Stars 2" }).waitFor();
-    await click("Drafts (1)");
+    await home();
     await click("Delete Saved draft");
     await told("Deleted “Saved draft”.");
     assert.equal(await page.locator(".drafts").count(), 0);
-    await click("Back to photos");
-    await click("Photo 1, replace");
-    await page.getByText("Photo adjustments").click();
+    await click("Continue");
+    await click("Photo 1");
+    await click("Adjust");
     await page.getByLabel("Brightness").fill("0");
     await click("Undo");
     assert.deepEqual(await sample(), [255, 0, 0, 255]);
@@ -674,7 +729,7 @@ try {
     await click("Reset adjustments");
     assert(await page.getByRole("button", { name: "Redo" }).isDisabled());
     await page.reload();
-    await page.locator(".finder").waitFor();
+    await page.locator(".home").waitFor();
     assert.equal(await page.locator("canvas").count(), 0);
     assert(
       await page.evaluate(

@@ -21,8 +21,8 @@ export default function VideoPanel({
   const made = useRef<{ shots: Shot[]; options: Options; blob: Blob }>(null);
   if (!shots.some((shot) => getClip(shot.source)))
     return (
-      <p className="text-sm mt-3">
-        For a moving strip, turn on Video clip at the camera before you take the
+      <p className="tip">
+        Tip: for a moving strip, turn on Clip at the camera before you take the
         photos.
       </p>
     );
@@ -73,25 +73,24 @@ export default function VideoPanel({
     }
   }
   return (
-    <section className="mt-4" aria-label="Video strip">
-      <h2>Video</h2>
-      <div className="flex gap-3 flex-wrap">
+    <section className="video-ways" aria-label="Video strip">
+      <div className="save-main">
         <button
-          className="primary"
+          className="outlined big"
           disabled={saving}
           onClick={() => run(false)}
         >
           <Clapperboard /> Save video
         </button>
         <button
-          className="secondary"
+          className="outlined big"
           disabled={saving}
           onClick={() => run(true)}
         >
           <Share2 /> Share video
         </button>
       </div>
-      <p className="text-sm mt-2">
+      <p className="tip">
         Your clips play together in the strip. The video has no sound.
       </p>
       {message && <p role="status">{message}</p>}

@@ -9,10 +9,10 @@ export type Project = {
   /** The saved draft that this session belongs to. */
   draft?: string;
 };
-export function initial(): Project {
+export function initial(count = 4): Project {
   return {
     slots: [null, null, null, null],
-    count: 4,
+    count,
     options: {
       template: "Classic",
       layout: "Strip",
@@ -25,10 +25,10 @@ export function initial(): Project {
   };
 }
 type Timeline = { past: Project[]; present: Project; future: Project[] };
-export function useHistory() {
+export function useHistory(count?: number) {
   const [history, set] = useState<Timeline>(() => ({
     past: [],
-    present: initial(),
+    present: initial(count),
     future: [],
   }));
   const group = useRef("");

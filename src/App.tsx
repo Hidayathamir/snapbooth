@@ -1,148 +1,145 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowRight,
-  Camera as Lens,
-  RotateCcw,
-  ShieldCheck,
-  Timer,
-  Upload,
-} from "lucide-react";
-import { crop, frame, neutral, replace, type Shot } from "./session";
-import Camera from "./Camera";
-import Viewfinder from "./Viewfinder";
+import { Redo2, Undo2 } from "lucide-react";
+import { frame, replace, type Shot } from "./session";
+import Camera, { type Settings } from "./Camera";
+import Check from "./Check";
 import Editor from "./Editor";
-import BackgroundPicker from "./BackgroundPicker";
-import { useHistory } from "./history";
-import DraftTools from "./DraftTools";
-import { getClip } from "./clip";
+import Home from "./Home";
+import TopBar from "./TopBar";
 import { clearSession, useAutosave } from "./autosave";
+import { useDrafts } from "./drafts";
 import { isApp } from "./files";
+import { useHistory, type Project } from "./history";
 
-function Photo({ shot }: { shot: HTMLCanvasElement }) {
-  return (
-    <canvas
-      width="1080"
-      height="810"
-      className="absolute inset-0 size-full object-cover"
-      ref={(node) => {
-        node?.getContext("2d")?.drawImage(shot, 0, 0);
-      }}
-    />
-  );
-}
+type Step = "home" | "shoot" | "check" | "decorate" | "save";
+/** How a new strip starts. */
+type Start = { id: number; step: Step; count: number; files?: File[] };
+
 export default function App() {
-  const [generation, reset] = useState(0);
+  const [start, begin] = useState<Start>({ id: 0, step: "home", count: 4 });
+  const [settings, setSettings] = useState<Settings>({
+    duration: 3,
+    rear: false,
+    flash: false,
+    clip: false,
+    all: true,
+  });
+  const [toast, setToast] = useState({ id: 0, text: "" });
+  const say = useCallback(
+    (text: string) => setToast(({ id }) => ({ id: id + 1, text })),
+    [],
+  );
+  useEffect(() => {
+    if (!toast.text) return;
+    const timer = setTimeout(() => say(""), 5000);
+    return () => clearTimeout(timer);
+  }, [toast, say]);
   return (
     <main>
-      <header>
-        <span>✦</span>
-        <h1>Snapbooth</h1>
-        <span>✦</span>
-      </header>
       <Booth
-        key={generation}
-        reset={() => {
-          // Reset also removes the auto-saved photos from the device.
+        key={start.id}
+        start={start}
+        settings={settings}
+        set={(patch) => setSettings((old) => ({ ...old, ...patch }))}
+        say={say}
+        restart={(next) => {
+          // A new strip also removes the auto-saved photos from the device.
           if (isApp) void clearSession().catch(() => {});
-          reset(generation + 1);
+          say("");
+          begin({ ...next, id: start.id + 1 });
         }}
       />
-      <footer>
-        <ShieldCheck size={17} />
-        Your photos stay on this device · v{__VERSION__}
-      </footer>
+      <div className="toast" role="status">
+        {toast.text && <p key={toast.id}>{toast.text}</p>}
+      </div>
     </main>
   );
 }
-function Booth({ reset }: { reset: () => void }) {
-  const { history, update, separate, step, tag } = useHistory();
+
+function Booth({
+  start,
+  settings,
+  set,
+  say,
+  restart,
+}: {
+  start: Start;
+  settings: Settings;
+  set: (patch: Partial<Settings>) => void;
+  say: (message: string) => void;
+  restart: (next: Omit<Start, "id">) => void;
+}) {
+  const {
+    history,
+    update,
+    separate,
+    step: travel,
+    tag,
+  } = useHistory(start.count);
   const { slots, count, options } = history.present;
-  function setSlots(next: (Shot | null)[], group = "") {
-    update({ slots: next }, group);
-  }
-  const [storing, store] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [step, go] = useState<Step>(start.step);
   const [active, select] = useState(0);
-  const [camera, open] = useState(false);
-  const [duration, setDuration] = useState(3);
-  const [rear, setRear] = useState(false);
-  const [filming, film] = useState(false);
-  const fallback = useCallback(() => {
-    setRear(false);
-    report("Back camera unavailable. Using the front camera.");
-  }, []);
+  // The size of the next strip. It does not change the photos that are open.
+  const [wanted, want] = useState(start.count);
   const [busy, lock] = useState(false);
   const [error, report] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const shots = slots.slice(0, count);
-  const [editing, edit] = useState(false);
+  const shots = useMemo(() => slots.slice(0, count), [slots, count]);
   const photos = useMemo(
-    () => slots.slice(0, count).flatMap((s) => (s ? [s.image] : [])),
-    [slots, count],
+    () => shots.flatMap((s) => (s ? [s.image] : [])),
+    [shots],
   );
+  const originals = useMemo(
+    () => shots.flatMap((s) => (s ? [s] : [])),
+    [shots],
+  );
+  const full = photos.length === count;
+  const editing = step === "decorate" || step === "save";
   const autosave = useAutosave(history.present, active, editing);
-  const current = shots[active];
-  const [drop, setDrop] = useState<number | null>(null);
-  const moved = useRef(false);
-  function move(from: number, to: number) {
-    if (busy || camera || to === from || to < 0 || to >= count) return;
-    const next = [...slots];
-    next.splice(to, 0, next.splice(from, 1)[0]);
-    setSlots(next);
-    select(to);
+  function restore(project: Project, index: number, editor: boolean) {
+    update(project);
+    select(index);
+    report("");
+    go(editor ? "decorate" : "check");
   }
-  function tune(values: typeof neutral) {
-    if (current)
-      setSlots(
-        replace(
-          slots,
-          active,
-          crop(
-            current.source,
-            current.zoom,
-            current.x,
-            current.y,
-            current.background,
-            values,
-          ),
-        ),
-        "tone",
-      );
-  }
-  const ratio = current
-    ? (current.source.width * 0.75) / current.source.height
-    : 1;
-  const fit = Math.min(ratio, 1 / ratio);
-  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
-  function adjust(zoom: number, x = 0, y = 0) {
-    if (current && !busy)
-      setSlots(
-        replace(
-          slots,
-          active,
-          crop(
-            current.source,
-            zoom,
-            x,
-            y,
-            current.background,
-            current.adjustments,
-          ),
-        ),
-        "crop",
-      );
-  }
+  const drafts = useDrafts({
+    project: history.present,
+    active,
+    editing,
+    restore,
+    lock,
+    tag,
+    say,
+  });
+  const setSlots = (next: (Shot | null)[], group = "") =>
+    update({ slots: next }, group);
+
+  const setRear = useCallback(() => {
+    set({ rear: false });
+    say("Back camera not available. Using the front camera.");
+  }, [set, say]);
+  const leaveCamera = useCallback(
+    (hasPhotos: boolean) => go(hasPhotos ? "check" : "home"),
+    [],
+  );
+  const some = useRef(false);
+  some.current = photos.length > 0;
   const fail = useCallback(() => {
-    open(false);
     lock(false);
-    report("Camera unavailable. Check permissions or upload a photo.");
-  }, []);
+    report(
+      "The camera is not available. Allow the camera in your settings, or choose photos from your gallery.",
+    );
+    leaveCamera(some.current);
+  }, [leaveCamera]);
   function save(shot: Shot) {
+    const retake = !!slots[active];
     const next = replace(slots, active, shot);
     setSlots(next);
     const empty = next.slice(0, count).indexOf(null);
-    if (empty >= 0) select(empty);
-    else open(false);
+    if (retake || empty < 0) {
+      if (!retake) select(0);
+      go("check");
+    } else select(empty);
   }
   async function upload(files: File[]) {
     const targets = [
@@ -151,12 +148,11 @@ function Booth({ reset }: { reset: () => void }) {
     ];
     if (files.length > targets.length) {
       report(
-        `Choose up to ${targets.length} photo(s), or reset the strip first.`,
+        `You selected ${files.length} photos. Choose up to ${targets.length}.`,
       );
       return;
     }
     lock(true);
-    open(false);
     report("");
     const next = [...slots];
     try {
@@ -174,469 +170,249 @@ function Booth({ reset }: { reset: () => void }) {
       setSlots(next);
       const empty = next.slice(0, count).indexOf(null);
       if (empty >= 0) select(empty);
+      go("check");
     } catch {
       report("Could not read all photos. Try JPG or PNG files.");
     } finally {
       lock(false);
     }
   }
-  const disabled = busy || camera || storing || exporting;
-  // The Android Back button. Full screen handles it first, on the document.
+  // Photos that the user chose for a new strip.
+  const first = useRef(start.files);
   useEffect(() => {
-    function back(event: Event) {
-      if (event.defaultPrevented) return;
-      if (camera) {
-        open(false);
-        lock(false);
-      } else if (!busy && !storing && !exporting) {
-        if (!editing) return;
-        edit(false);
-      }
+    const files = first.current;
+    first.current = undefined;
+    if (files) void upload(files);
+  });
+
+  // Photos that are open now, or that the app saved before it closed.
+  const kept = photos.length > 0 || autosave.offered;
+  const discard = () =>
+    !kept ||
+    confirm(
+      "Start a new strip? This deletes the photos of your last strip. Drafts stay.",
+    );
+  const home = () => {
+    report("");
+    go("home");
+  };
+  function back() {
+    if (step === "save") go("decorate");
+    else if (step === "decorate") go("check");
+    else if (step === "shoot") {
+      lock(false);
+      leaveCamera(photos.length > 0);
+    } else home();
+  }
+  // The Android Back button does the same as Back on the screen.
+  useEffect(() => {
+    function key(event: Event) {
+      if (step === "home" && !busy) return;
       event.preventDefault();
+      if (step === "shoot" || !busy) back();
     }
-    window.addEventListener("appback", back);
-    return () => window.removeEventListener("appback", back);
-  }, [camera, busy, storing, exporting, editing]);
+    window.addEventListener("appback", key);
+    return () => window.removeEventListener("appback", key);
+  });
   function navigate(redo: boolean) {
-    const next = step(redo);
+    const next = travel(redo);
     if (!next) return;
     const changed = next.slots.findIndex((s, i) => s !== slots[i]);
     select(Math.min(next.count - 1, changed >= 0 ? changed : active));
-    if (next.slots !== slots || next.count !== count) edit(false);
+    if (next.slots !== slots || next.count !== count) go("check");
     else if (
       next.options !== options &&
       next.slots.slice(0, next.count).every(Boolean)
     )
-      edit(true);
+      go("decorate");
     report("");
   }
+  const undo = (
+    <>
+      <button
+        className="icon"
+        aria-label="Undo"
+        title="Undo"
+        disabled={busy || !history.past.length}
+        onClick={() => navigate(false)}
+      >
+        <Undo2 />
+      </button>
+      <button
+        className="icon"
+        aria-label="Redo"
+        title="Redo"
+        disabled={busy || !history.future.length}
+        onClick={() => navigate(true)}
+      >
+        <Redo2 />
+      </button>
+    </>
+  );
+  const session =
+    photos.length > 0
+      ? {
+          photos,
+          resume: () => go("check"),
+          remove() {
+            if (confirm("Delete the last strip? Drafts stay."))
+              restart({ step: "home", count });
+          },
+        }
+      : autosave.offered
+        ? {
+            photos: [],
+            async resume() {
+              lock(true);
+              report("");
+              try {
+                const last = await autosave.load();
+                restore(last.project, last.active, last.editing);
+              } catch {
+                report("Could not open the last strip.");
+              } finally {
+                lock(false);
+              }
+            },
+            remove() {
+              if (confirm("Delete the last strip? Drafts stay."))
+                void autosave.discard().catch(() => {});
+            },
+          }
+        : undefined;
   return (
-    <div onPointerDownCapture={separate} onBlurCapture={separate}>
-      <nav className="history-tools" aria-label="Session controls">
-        <button
-          disabled={disabled || !history.past.length}
-          onClick={() => navigate(false)}
-        >
-          Undo
-        </button>
-        <button
-          disabled={disabled || !history.future.length}
-          onClick={() => navigate(true)}
-        >
-          Redo
-        </button>
-        <DraftTools
-          project={history.present}
-          editing={editing}
-          active={active}
-          disabled={disabled}
-          lock={store}
-          tag={tag}
-          restore={(project, index, editor) => {
-            update(project);
-            select(index);
-            edit(editor);
-            report("");
-          }}
-        />
-      </nav>
+    <div
+      className="booth"
+      data-step={step}
+      onPointerDownCapture={separate}
+      onBlurCapture={separate}
+    >
+      <input
+        hidden
+        type="file"
+        multiple
+        accept="image/*"
+        aria-label="Photos from your gallery"
+        ref={input}
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          if (!files.length) return;
+          if (step !== "home" || !kept) void upload(files);
+          else if (discard()) restart({ step: "home", count: wanted, files });
+        }}
+      />
       {autosave.failed && (
         <p role="alert">
           Auto-save does not work now. Save a draft to keep your photos.
         </p>
       )}
-      {autosave.offered && (
-        <section className="offer" aria-label="Last session">
-          <p>
-            <strong>Continue your last session?</strong> New photos replace it.
-          </p>
-          <button
-            className="primary"
-            disabled={disabled}
-            onClick={async () => {
-              store(true);
-              report("");
-              try {
-                const last = await autosave.load();
-                update(last.project);
-                select(last.active);
-                edit(last.editing);
-              } catch {
-                report("Could not open the last session.");
-              } finally {
-                store(false);
-              }
-            }}
-          >
-            Continue
-          </button>
-          <button
-            disabled={disabled}
-            onClick={() => void autosave.discard().catch(() => {})}
-          >
-            Delete it
-          </button>
-        </section>
+      {step === "home" && (
+        <Home
+          count={wanted}
+          setCount={(n) => {
+            want(n);
+            if (!photos.length && n !== count) update({ count: n });
+          }}
+          shoot={() => {
+            report("");
+            if (!kept) {
+              select(0);
+              go("shoot");
+            } else if (discard()) restart({ step: "shoot", count: wanted });
+          }}
+          pick={() => input.current?.click()}
+          session={session}
+          disabled={busy}
+          error={error}
+          drafts={drafts}
+          openDraft={(draft) => {
+            // Undo can bring back open photos, but not an auto-saved strip.
+            if (
+              photos.length ||
+              !autosave.offered ||
+              confirm(
+                `Open “${draft.name}”? This deletes the photos of your last strip.`,
+              )
+            )
+              void drafts.open(draft);
+          }}
+        />
       )}
-      <div inert={storing}>
-        {editing ? (
+      {step === "shoot" && (
+        <Camera
+          settings={settings}
+          set={set}
+          shots={shots}
+          active={active}
+          onShot={save}
+          onClose={() => leaveCamera(photos.length > 0)}
+          onError={fail}
+          fallback={setRear}
+          lock={lock}
+        />
+      )}
+      {step === "check" && (
+        <>
+          <TopBar title="Check photos" step={1} back={back} disabled={busy}>
+            {undo}
+          </TopBar>
+          <Check
+            slots={slots}
+            count={count}
+            active={active}
+            select={select}
+            setSlots={setSlots}
+            setCount={(n) => {
+              if (n !== count) update({ count: n });
+              select(Math.min(active, n - 1));
+            }}
+            busy={busy}
+            lock={lock}
+            error={error}
+            report={report}
+            shoot={(index) => {
+              report("");
+              select(index);
+              go("shoot");
+            }}
+            pick={() => input.current?.click()}
+            next={() => {
+              report("");
+              go("decorate");
+            }}
+          />
+        </>
+      )}
+      {editing && full && (
+        <>
+          <TopBar
+            title={step === "save" ? "Save your strip" : "Decorate"}
+            step={step === "save" ? 3 : 2}
+            back={back}
+            disabled={busy}
+          >
+            {step === "decorate" && undo}
+          </TopBar>
           <Editor
             shots={photos}
-            originals={shots.flatMap((s) => (s ? [s] : []))}
-            onBack={() => edit(false)}
+            originals={originals}
             options={options}
             update={(patch, group) =>
               update({ options: { ...options, ...patch } }, group)
             }
-            saving={exporting}
-            lock={setExporting}
+            saving={busy}
+            lock={lock}
+            say={say}
+            done={step === "save"}
+            finish={() => go("save")}
+            drafts={drafts}
+            restart={() => {
+              if (discard()) restart({ step: "home", count });
+            }}
           />
-        ) : (
-          <section className="booth">
-            <div className="min-w-0">
-              <Viewfinder camera={camera} available={camera || !current}>
-                <div className="row">
-                  <h2>Photo booth</h2>
-                  {current && !camera ? (
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        report("");
-                        open(true);
-                      }}
-                    >
-                      <Lens />
-                      Retake photo
-                    </button>
-                  ) : (
-                    <label className="flex items-center gap-2 text-sm">
-                      <Timer size={17} />
-                      <select
-                        aria-label="Camera timer"
-                        className="h-11 rounded-full border border-current/40 px-2 bg-[#481312]"
-                        disabled={busy}
-                        value={duration}
-                        onChange={(e) => setDuration(Number(e.target.value))}
-                      >
-                        {[3, 5, 10].map((n) => (
-                          <option value={n} key={n}>
-                            {n}s timer
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                </div>
-                <div className="finder">
-                  {camera ? (
-                    <Camera
-                      duration={duration}
-                      key={rear ? "back" : "front"}
-                      rear={rear}
-                      filming={filming}
-                      film={film}
-                      fallback={fallback}
-                      flip={() => {
-                        report("");
-                        setRear(!rear);
-                      }}
-                      onShot={save}
-                      emptyCount={count - photos.length}
-                      onClose={() => open(false)}
-                      onError={fail}
-                      lock={lock}
-                      retake={!!shots[active]}
-                    />
-                  ) : current ? (
-                    <div
-                      className="absolute inset-0 touch-none cursor-grab active:cursor-grabbing focus-visible:outline-4 -outline-offset-4"
-                      tabIndex={0}
-                      aria-label="Drag photo or use arrow keys to move it"
-                      onPointerDown={(e) => {
-                        if (!e.isPrimary || busy) return;
-                        e.currentTarget.setPointerCapture(e.pointerId);
-                        drag.current = {
-                          id: e.pointerId,
-                          x: e.clientX,
-                          y: e.clientY,
-                        };
-                      }}
-                      onLostPointerCapture={() => {
-                        drag.current = null;
-                      }}
-                      onPointerMove={(e) => {
-                        const start = drag.current;
-                        if (!start || start.id !== e.pointerId) return;
-                        const scale = 1080 / e.currentTarget.clientWidth;
-                        adjust(
-                          current.zoom,
-                          current.x + (e.clientX - start.x) * scale,
-                          current.y + (e.clientY - start.y) * scale,
-                        );
-                        start.x = e.clientX;
-                        start.y = e.clientY;
-                      }}
-                      onKeyDown={(e) => {
-                        const dx =
-                          Number(e.key === "ArrowRight") -
-                          Number(e.key === "ArrowLeft");
-                        const dy =
-                          Number(e.key === "ArrowDown") -
-                          Number(e.key === "ArrowUp");
-                        if (dx || dy) {
-                          e.preventDefault();
-                          adjust(
-                            current.zoom,
-                            current.x + dx * 30,
-                            current.y + dy * 30,
-                          );
-                        }
-                      }}
-                    >
-                      <Photo shot={current.image} />
-                    </div>
-                  ) : (
-                    <>
-                      <img className="art" src="./camera.svg" alt="" />
-                      <button
-                        disabled={busy}
-                        className="primary relative"
-                        onClick={() => {
-                          report("");
-                          open(true);
-                        }}
-                      >
-                        <Lens />
-                        Start camera
-                      </button>
-                    </>
-                  )}
-                  {(!current || camera) && (
-                    <span className={camera ? "hud live-hud" : "hud"}>
-                      SHOT {active + 1} / {count}
-                    </span>
-                  )}
-                </div>
-              </Viewfinder>
-              {current && !camera && (
-                <div className="mt-3">
-                  <p className="text-sm">
-                    Drag to move. Choose Fit to show the whole photo.
-                  </p>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <label className="flex gap-2 items-center flex-1">
-                      Zoom
-                      <input
-                        className="min-w-16 w-full h-11 accent-amber-200"
-                        type="range"
-                        min={fit}
-                        max={3}
-                        step="any"
-                        value={current.zoom}
-                        disabled={busy}
-                        onChange={(e) => {
-                          const zoom = Number(e.target.value);
-                          adjust(
-                            zoom,
-                            (current.x * zoom) / current.zoom,
-                            (current.y * zoom) / current.zoom,
-                          );
-                        }}
-                      />
-                    </label>
-                    <button
-                      className="secondary"
-                      disabled={busy}
-                      onClick={() => adjust(fit)}
-                    >
-                      Fit
-                    </button>
-                    <button disabled={busy} onClick={() => adjust(1)}>
-                      Fill
-                    </button>
-                  </div>
-                  <details className="backdrops">
-                    <summary>Photo adjustments</summary>
-                    {(["Brightness", "Contrast", "Saturation"] as const).map(
-                      (key) => (
-                        <label
-                          key={key}
-                          className="grid grid-cols-[6rem_1fr_3rem] gap-2 items-center text-sm"
-                        >
-                          {key}
-                          <input
-                            aria-label={key}
-                            className="min-w-0 w-full h-11 accent-amber-200"
-                            type="range"
-                            min={0}
-                            max={200}
-                            disabled={busy}
-                            value={current.adjustments[key]}
-                            onChange={(e) =>
-                              tune({
-                                ...current.adjustments,
-                                [key]: Number(e.target.value),
-                              })
-                            }
-                          />
-                          {current.adjustments[key]}%
-                        </label>
-                      ),
-                    )}
-                    <button disabled={busy} onClick={() => tune(neutral)}>
-                      Reset adjustments
-                    </button>
-                  </details>
-                </div>
-              )}
-              {current && !camera && (
-                <BackgroundPicker
-                  slots={slots}
-                  active={active}
-                  count={count}
-                  busy={busy}
-                  lock={lock}
-                  report={report}
-                  update={setSlots}
-                />
-              )}
-              {error && (
-                <p role="alert" className="mt-2">
-                  {error}
-                </p>
-              )}
-              <div className="actions">
-                <input
-                  hidden
-                  type="file"
-                  multiple
-                  accept="image/*"
-                  ref={input}
-                  onChange={(e) => {
-                    const files = Array.from(e.target.files ?? []);
-                    e.target.value = "";
-                    if (files.length) upload(files);
-                  }}
-                />
-                <button
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() => input.current?.click()}
-                >
-                  <Upload />
-                  Upload photos
-                </button>
-                <button onClick={reset}>
-                  <RotateCcw />
-                  Reset
-                </button>
-              </div>
-            </div>
-            <aside>
-              <div className="row">
-                <h2>Your strip</h2>
-                <div className="switch">
-                  {[3, 4].map((n) => (
-                    <button
-                      key={n}
-                      disabled={busy}
-                      aria-label={`${n} photos`}
-                      aria-pressed={n === count}
-                      onClick={() => {
-                        if (n !== count) update({ count: n });
-                        select(Math.min(active, n - 1));
-                      }}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="paper">
-                {shots.map((shot, i) => (
-                  <button
-                    disabled={busy}
-                    key={i}
-                    aria-label={`Photo ${i + 1}${shot ? ", replace" : ""}`}
-                    aria-pressed={active === i}
-                    data-index={i}
-                    data-drop={drop === i}
-                    onPointerDown={(e) => {
-                      moved.current = false;
-                      if (!camera && shot && e.isPrimary)
-                        e.currentTarget.setPointerCapture(e.pointerId);
-                    }}
-                    onPointerMove={(e) => {
-                      if (!e.currentTarget.hasPointerCapture(e.pointerId))
-                        return;
-                      const target = document
-                        .elementFromPoint(e.clientX, e.clientY)
-                        ?.closest<HTMLElement>("[data-index]");
-                      setDrop(target ? Number(target.dataset.index) : null);
-                    }}
-                    onPointerUp={(e) => {
-                      if (drop !== null && drop !== i) {
-                        moved.current = true;
-                        move(i, drop);
-                        e.currentTarget.blur();
-                      }
-                      setDrop(null);
-                    }}
-                    onPointerCancel={() => setDrop(null)}
-                    onClick={(event) => {
-                      if (event.detail && moved.current) return;
-                      open(false);
-                      select(i);
-                    }}
-                  >
-                    {shot ? <Photo shot={shot.image} /> : i + 1}
-                    {shot && getClip(shot.source) && (
-                      <span className="clip-mark" title="Has a video clip">
-                        ▶
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-              {current && !camera && photos.length > 1 && (
-                <div className="order-tools">
-                  <span>Drag to reorder</span>
-                  <button
-                    aria-label="Move earlier"
-                    disabled={active === 0 || busy}
-                    onClick={() => move(active, active - 1)}
-                  >
-                    ←
-                  </button>
-                  <button
-                    aria-label="Move later"
-                    disabled={active === count - 1 || busy}
-                    onClick={() => move(active, active + 1)}
-                  >
-                    →
-                  </button>
-                </div>
-              )}
-              <button
-                className="primary w-full next-step"
-                disabled={photos.length < count || busy}
-                onClick={() => {
-                  open(false);
-                  edit(true);
-                }}
-              >
-                {photos.length < count ? (
-                  `Add ${count - photos.length} more photo${count - photos.length > 1 ? "s" : ""}`
-                ) : (
-                  <>
-                    Customize & save <ArrowRight />
-                  </>
-                )}
-              </button>
-            </aside>
-          </section>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

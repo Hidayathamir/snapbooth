@@ -17,14 +17,25 @@ export default function StickerLayer({
   select: (index: number) => void;
   change: (index: number, patch: Partial<Placed>) => void;
 }) {
-  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
+  // Where the finger and the sticker were when the drag started. The browser can
+  // send many moves before a redraw, so each move is measured from here.
+  const drag = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    from: { x: number; y: number };
+  } | null>(null);
   const [width, height] = [
     canvas.current?.width ?? 1200,
     canvas.current?.height ?? 3480,
   ];
-  function move(index: number, dx: number, dy: number) {
-    // Start from the drawn position, because it can be limited by the edge.
-    const at = spot(stickers[index], width, height);
+  function move(
+    index: number,
+    dx: number,
+    dy: number,
+    // The drawn position, because it can be limited by the edge.
+    at = spot(stickers[index], width, height),
+  ) {
     const next = spot(
       { x: (at.x + dx) / width, y: (at.y + dy) / height },
       width,
@@ -52,7 +63,12 @@ export default function StickerLayer({
         onPointerDown={(e) => {
           if (!e.isPrimary) return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+          drag.current = {
+            id: e.pointerId,
+            x: e.clientX,
+            y: e.clientY,
+            from: { x, y },
+          };
           select(i);
         }}
         onPointerMove={(e) => {
@@ -60,8 +76,12 @@ export default function StickerLayer({
           const shown = canvas.current?.clientWidth;
           if (!start || start.id !== e.pointerId || !shown) return;
           const scale = width / shown;
-          move(i, (e.clientX - start.x) * scale, (e.clientY - start.y) * scale);
-          drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+          move(
+            i,
+            (e.clientX - start.x) * scale,
+            (e.clientY - start.y) * scale,
+            start.from,
+          );
         }}
         onLostPointerCapture={() => {
           drag.current = null;

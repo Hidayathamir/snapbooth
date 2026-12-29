@@ -15,7 +15,7 @@ try {
   });
   let page = await webview.page();
   page.setDefaultTimeout(10000);
-  await page.getByText("Start camera", { exact: true }).waitFor();
+  await page.getByText("Take photos", { exact: true }).waitFor();
   const { version } = JSON.parse(await readFile("package.json", "utf8"));
   await page.getByText(`v${version}`).waitFor({ state: "attached" });
   const installed = (
@@ -55,10 +55,20 @@ try {
         includeHidden: true,
       })
       .dispatchEvent("click");
+  const way = (name) =>
+    page
+      .getByRole("button", {
+        name: new RegExp(`^${name}`),
+        disabled: false,
+        includeHidden: true,
+      })
+      .dispatchEvent("click");
+  const step = (name) =>
+    page.locator(`[data-step=${name}]`).waitFor({ state: "attached" });
   const shell = async (command) => (await emulator.shell(command)).toString();
   // Start from a fresh page and a fresh permission so the system prompt appears.
   await page.reload();
-  await click("Start camera");
+  await click("Take photos");
   if (
     !(await shell("dumpsys package com.snapbooth.app")).includes(
       "android.permission.CAMERA: granted=true",
@@ -93,28 +103,28 @@ try {
     );
   await live();
   assert.equal(await facing(), "user");
-  await click("Full screen");
-  await new Promise((resolve) => setTimeout(resolve, 1500));
-  assert.equal(await page.locator(".viewfinder.expanded").count(), 1);
   const back = () => shell("input keyevent BACK");
-  await back();
-  await page.locator(".viewfinder:not(.expanded)").waitFor();
-  assert.equal(await page.locator("video").count(), 1);
   // Back during the countdown closes the camera and takes no photo.
-  await click("Take photo");
+  await click("Take 4 photos");
   await back();
-  await page.locator("video").waitFor({ state: "detached" });
+  await step("home");
   await new Promise((resolve) => setTimeout(resolve, 4000));
-  assert.equal(await page.locator(".paper canvas").count(), 0);
-  await click("Start camera");
+  assert.equal(await page.locator("canvas").count(), 0);
+  await click("Take photos");
   await live();
+  await click("Take all photos with one tap");
   await click("Take photo");
-  await page.locator(".paper canvas").first().waitFor();
-  await click("Use back");
-  await live();
+  await page.locator(".progress canvas").first().waitFor();
+  await click("Use back camera");
+  for (let i = 0; i < 40 && (await facing()) !== "environment"; i++)
+    await page.waitForTimeout(250);
   assert.equal(await facing(), "environment");
+  await live();
+  await page.locator(".shutter:enabled").waitFor({ state: "attached" });
   await click("Video clip");
-  await click("Take all (3)");
+  await click("Take all photos with one tap");
+  await shell("screencap -p /sdcard/snapbooth-camera.png");
+  await click("Take 3 photos");
   await page.locator(".paper canvas").nth(3).waitFor({ timeout: 30000 });
   // A blank frame would have a single colour.
   const colours = await page.locator(".paper canvas").evaluateAll((all) =>
@@ -133,17 +143,16 @@ try {
   console.log("Android: front and back camera capture verified");
 
   // The emulator scene has no person. This message proves the model ran offline.
-  await page
-    .locator("summary", { hasText: "Photo background" })
-    .dispatchEvent("click");
+  await click("Background");
   await click("Blur");
   await page.getByText(/No person found/).waitFor({ timeout: 60000 });
-  console.log("Android: full screen and offline background model verified");
+  console.log("Android: offline background model verified");
 
-  await click("Customize & save");
-  await page.locator("#tab-More").dispatchEvent("click");
+  await click("Decorate");
+  await click("Save & share");
+  await step("save");
   const exported = async (button, folder, pattern, magic) => {
-    await click(button);
+    await way(button);
     await page
       .getByRole("status")
       .filter({ hasText: `Saved to ${folder}/Snapbooth.` })
@@ -154,6 +163,8 @@ try {
     const file = await emulator.shell(`cat ${path}/${name}`);
     assert.equal(file.toString("latin1", 0, magic.length), magic);
     await shell(`rm ${path}/${name}`);
+    // The next file shows the same message.
+    await page.locator(".toast p").waitFor({ state: "detached" });
     return file;
   };
   const png = await exported(
@@ -169,6 +180,7 @@ try {
   console.log("Android: PNG, GIF and PDF saved to shared folders");
 
   // Drag a sticker with a real touch on the screen.
+  await click("Back");
   await click("Comic Book");
   await click("Add Hearts");
   await new Promise((resolve) => setTimeout(resolve, 500));
@@ -201,7 +213,8 @@ try {
   console.log("Android: sticker moved by touch");
 
   assert.equal(await page.locator(".sticker").count(), 1);
-  await page.locator("#tab-More").dispatchEvent("click");
+  await click("Save & share");
+  await step("save");
   const began = Date.now();
   await click("Save video");
   await page
@@ -227,7 +240,10 @@ try {
   assert(chooser, "Share menu did not open");
   await shell("screencap -p /sdcard/snapbooth-share.png");
   await shell("input keyevent BACK");
-  assert.equal(await page.getByText(/File sharing is unavailable/).count(), 0);
+  assert.equal(
+    await page.getByText(/File sharing is not available/).count(),
+    0,
+  );
   console.log("Android: share menu opened with the PNG");
 
   const focused = async (pattern) => {
@@ -239,57 +255,67 @@ try {
     assert.fail(`Window not focused: ${pattern}`);
   };
   await focused(/com\.snapbooth\.app/);
-  await back();
-  await page.locator(".booth").waitFor({ state: "attached" });
-  assert.equal(await page.locator(".paper canvas").count(), 4);
-  await focused(/com\.snapbooth\.app/);
+  for (const name of ["decorate", "check", "home"]) {
+    await back();
+    await step(name);
+    await focused(/com\.snapbooth\.app/);
+  }
+  assert.equal(await page.locator(".continue canvas").count(), 4);
   await back();
   await focused(/launcher/i);
   await shell("am start -W -n com.snapbooth.app/.MainActivity");
   await focused(/com\.snapbooth\.app/);
-  assert.equal(await page.locator(".paper canvas").count(), 4);
+  assert.equal(await page.locator(".continue canvas").count(), 4);
   console.log("Android: Back steps out of each screen and keeps the photos");
 
   // Many drafts. Tap OK on the real Android dialog. An answer from the
   // debugger leaves that dialog open, and it then takes the Back press.
   page.on("dialog", () => {});
-  const saving = click("Save draft");
-  let ok;
-  for (let i = 0; i < 10 && !ok; i++) {
-    await shell("uiautomator dump /sdcard/snapbooth-ui.xml");
-    ok = (await shell("cat /sdcard/snapbooth-ui.xml")).match(
-      /android:id\/button1"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/,
-    );
-  }
-  assert(ok, "The save question did not appear");
-  const [left, top, right, bottom] = ok.slice(1).map(Number);
-  await shell(`input tap ${(left + right) / 2} ${(top + bottom) / 2}`);
+  const accept = async () => {
+    let ok;
+    for (let i = 0; i < 10 && !ok; i++) {
+      await shell("uiautomator dump /sdcard/snapbooth-ui.xml");
+      ok = (await shell("cat /sdcard/snapbooth-ui.xml")).match(
+        /android:id\/button1"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/,
+      );
+    }
+    assert(ok, "The question did not appear");
+    const [left, top, right, bottom] = ok.slice(1).map(Number);
+    await shell(`input tap ${(left + right) / 2} ${(top + bottom) / 2}`);
+  };
+  await click("Continue");
+  await click("Decorate");
+  await click("Save & share");
+  const saving = way("Save draft");
+  await accept();
   await saving;
-  await page.getByText(/^Saved “/).waitFor({ timeout: 60000 });
-  await click("Save as new");
-  await click("Drafts (2)");
+  await page.getByText(/^Saved draft “/).waitFor({ timeout: 60000 });
+  await way("Save as new draft");
+  await page.waitForTimeout(3000);
+  for (const name of ["decorate", "check", "home"]) {
+    await back();
+    await step(name);
+  }
   await page.locator(".drafts li").nth(1).waitFor();
-  await back();
-  await page.locator(".drafts").waitFor({ state: "detached" });
-  await page.reload();
-  await click("Drafts (2)");
   await page
     .locator(".drafts li")
     .first()
     .getByRole("button", { name: /^Open / })
     .dispatchEvent("click");
   await page.getByText(/^Opened “/).waitFor({ timeout: 60000 });
+  await step("decorate");
+  await click("Back");
   assert.equal(await page.locator(".paper canvas").count(), 4);
   assert.equal(await page.locator(".clip-mark").count(), 3);
   console.log("Android: drafts saved, listed and opened with clips");
 
   // The system closes the app, and the last session comes back.
-  await click("Customize & save");
+  await click("Decorate");
   await page.locator("#tab-Text").dispatchEvent("click");
   await page.getByLabel("Caption", { exact: true }).fill("Auto-saved");
   const pixels = () =>
     page
-      .locator(".print-preview canvas")
+      .locator(".stage canvas")
       .evaluate((c) => c.toDataURL("image/jpeg", 0.5).length);
   await new Promise((resolve) => setTimeout(resolve, 8000));
   const before = await pixels();
@@ -307,26 +333,30 @@ try {
   };
   page = await reopened();
   await click("Continue");
-  await page.locator(".editor").waitFor({ state: "attached" });
+  await step("decorate");
   assert.equal(
     await page.getByLabel("Caption", { exact: true }).inputValue(),
     "Auto-saved",
   );
   await new Promise((resolve) => setTimeout(resolve, 1500));
   assert.equal(await pixels(), before);
-  await click("Back to photos");
+  await click("Back");
   assert.equal(await page.locator(".clip-mark").count(), 3);
-  assert.equal(await page.locator(".offer").count(), 0);
-  // Reset removes the auto-saved photos, but not the drafts.
-  await click("Reset");
+  await click("Back");
+  await step("home");
+  // This removes the auto-saved photos, but not the drafts.
+  const question = page.waitForEvent("dialog");
+  const removing = click("Delete last strip");
+  await question;
+  await accept();
+  await removing;
+  await page.locator(".continue").waitFor({ state: "detached" });
   await new Promise((resolve) => setTimeout(resolve, 2500));
   await shell("am force-stop com.snapbooth.app");
   await shell("am start -W -n com.snapbooth.app/.MainActivity");
   page = await reopened();
-  await page
-    .getByRole("button", { name: "Drafts (2)" })
-    .waitFor({ state: "attached" });
-  assert.equal(await page.locator(".offer").count(), 0);
+  await page.locator(".drafts li").nth(1).waitFor({ state: "attached" });
+  assert.equal(await page.locator(".continue").count(), 0);
   const keys = await page.evaluate(
     () =>
       new Promise((resolve) => {
@@ -339,7 +369,7 @@ try {
       }),
   );
   assert.equal(keys.filter((key) => key.startsWith("auto")).length, 0);
-  console.log("Android: session restored after a stop, and removed by Reset");
+  console.log("Android: session restored after a stop, and removed by Delete");
 } finally {
   await Promise.all(devices.map((device) => device.close()));
 }
