@@ -103,6 +103,40 @@ try {
     `Blank photos: ${colours}`,
   );
   console.log("Android: front and back camera capture verified");
+
+  await click("Customize");
+  const exported = async (button, folder, pattern, magic) => {
+    await click(button);
+    await page
+      .getByRole("status")
+      .filter({ hasText: `Saved to ${folder}/Snapbooth.` })
+      .waitFor({ timeout: 30000 });
+    const path = `/sdcard/${folder}/Snapbooth`;
+    const name = (await shell(`ls -t ${path}`)).split("\n")[0].trim();
+    assert.match(name, pattern);
+    const file = await emulator.shell(`cat ${path}/${name}`);
+    assert.equal(file.toString("latin1", 0, magic.length), magic);
+    await shell(`rm ${path}/${name}`);
+    return file;
+  };
+  const png = await exported("Download PNG", "Pictures", /^snapbooth-.*\.png$/, "\x89PNG");
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 3480]);
+  await exported("Download GIF", "Pictures", /^snapbooth-.*\.gif$/, "GIF89a");
+  await page.locator(".print-panel summary").dispatchEvent("click");
+  await exported("Download PDF", "Download", /^snapbooth-4R-\d+\.pdf$/, "%PDF-");
+  console.log("Android: PNG, GIF and PDF saved to shared folders");
+
+  await click("Share via WhatsApp");
+  let chooser = false;
+  for (let i = 0; i < 20 && !chooser; i++) {
+    chooser = /mCurrentFocus=.*(Chooser|Resolver)/.test(await shell("dumpsys window"));
+    if (!chooser) await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  assert(chooser, "Share menu did not open");
+  await shell("screencap -p /sdcard/snapbooth-share.png");
+  await shell("input keyevent BACK");
+  assert.equal(await page.getByText(/File sharing is unavailable/).count(), 0);
+  console.log("Android: share menu opened with the PNG");
 } finally {
   await Promise.all(devices.map((device) => device.close()));
 }

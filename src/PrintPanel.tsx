@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { marks, papers, sheet, printPDF } from "./print";
+import { saveFile } from "./files";
 
 export default function PrintPanel({
   source,
@@ -15,6 +16,7 @@ export default function PrintPanel({
   const [copies, count] = useState(2);
   const [trim, show] = useState(true);
   const [error, report] = useState(false);
+  const [saved, setSaved] = useState("");
   const preview = useRef<HTMLCanvasElement>(null);
   // The editor redraws the source in its layout effect. Read it after that commit.
   useLayoutEffect(() => {
@@ -46,15 +48,13 @@ export default function PrintPanel({
   async function download() {
     lock(true);
     report(false);
+    setSaved("");
     try {
       const photo = source.current!;
       const page = sheet(papers[size], copies, photo.width / photo.height);
       const blob = await printPDF(photo, page, trim);
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `snapbooth-${size === "A4" ? size : size.slice(-3, -1)}-${Date.now()}.pdf`;
-      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-      a.click();
+      const paper = size === "A4" ? size : size.slice(-3, -1);
+      setSaved(await saveFile(blob, `snapbooth-${paper}-${Date.now()}.pdf`));
     } catch {
       report(true);
     } finally {
@@ -107,6 +107,7 @@ export default function PrintPanel({
           <button className="primary" onClick={download}>
             {saving ? "Preparing…" : "Download PDF"}
           </button>
+          {saved && <p role="status">{saved}</p>}
           {error && (
             <p role="alert">Could not create the PDF. Please try again.</p>
           )}

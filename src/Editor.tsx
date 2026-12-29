@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Download, Share2 } from "lucide-react";
 import PrintPanel from "./PrintPanel";
+import { saveFile, shareFile } from "./files";
 import { type Border } from "./strip";
 import {
   compose,
@@ -54,6 +55,7 @@ export default function Editor({
   }
   const [failed, report] = useState<"png" | "gif" | null>(null);
   const [shareError, setShareError] = useState(false);
+  const [saved, setSaved] = useState("");
   function png() {
     return new Promise<Blob>((resolve, reject) =>
       canvas.current!.toBlob(
@@ -67,15 +69,8 @@ export default function Editor({
     setShareError(false);
     report(null);
     try {
-      const file = new File([await png()], `snapbooth-${Date.now()}.png`, {
-        type: "image/png",
-      });
-      const data = { files: [file] };
-      if (!navigator.share || !navigator.canShare?.(data)) {
-        setShareError(true);
-        return;
-      }
-      await navigator.share(data);
+      const name = `snapbooth-${Date.now()}.png`;
+      if (!(await shareFile(await png(), name))) setShareError(true);
     } catch (error) {
       if (!(error instanceof Error && error.name === "AbortError"))
         setShareError(true);
@@ -96,6 +91,7 @@ export default function Editor({
   }, [shots, border, filter, template, date, layout, caption, selected]);
   async function download(format: "png" | "gif") {
     lock(true);
+    setSaved("");
     try {
       const blob =
         format === "gif"
@@ -111,12 +107,8 @@ export default function Editor({
               stickers: selected,
             })
           : await png();
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
       const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-      link.download = `snapbooth-${timestamp}.${format}`;
-      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-      link.click();
+      setSaved(await saveFile(blob, `snapbooth-${timestamp}.${format}`));
       report(null);
     } catch {
       report(format);
@@ -251,6 +243,7 @@ export default function Editor({
         <p className="text-sm mt-3">
           GIFs loop through the photos one at a time.
         </p>
+        {saved && <p role="status">{saved}</p>}
         {failed && <p role="alert">Could not save the strip. Try again.</p>}
         <button
           className="secondary mt-4 w-full"
