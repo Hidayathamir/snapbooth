@@ -729,3 +729,15 @@ button.clip-control[aria-pressed="true"]:enabled {
   color: #ffe8c3;
   font: 11px sans-serif;
 }
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid #ffcc80;
+  border-radius: 16px;
+  background: #2b0b0c80;
+}

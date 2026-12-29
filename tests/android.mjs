@@ -12,7 +12,7 @@ try {
     pkg: "com.snapbooth.app",
     timeout: 15000,
   });
-  const page = await webview.page();
+  let page = await webview.page();
   page.setDefaultTimeout(10000);
   await page.getByText("Start camera", { exact: true }).waitFor();
   const state = await page.evaluate(async () => {
@@ -273,6 +273,63 @@ try {
   assert.equal(await page.locator(".paper canvas").count(), 4);
   assert.equal(await page.locator(".clip-mark").count(), 3);
   console.log("Android: drafts saved, listed and opened with clips");
+
+  // The system closes the app, and the last session comes back.
+  await click("Customize");
+  await page.getByLabel("Caption", { exact: true }).fill("Auto-saved");
+  const pixels = () =>
+    page
+      .locator(".print-preview canvas")
+      .evaluate((c) => c.toDataURL("image/jpeg", 0.5).length);
+  await new Promise((resolve) => setTimeout(resolve, 8000));
+  const before = await pixels();
+  await shell("am force-stop com.snapbooth.app");
+  await shell("am start -W -n com.snapbooth.app/.MainActivity");
+  const reopened = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    const view = await emulator.webView({
+      pkg: "com.snapbooth.app",
+      timeout: 15000,
+    });
+    const fresh = await view.page();
+    fresh.setDefaultTimeout(20000);
+    return fresh;
+  };
+  page = await reopened();
+  await click("Continue");
+  await page.locator(".editor").waitFor({ state: "attached" });
+  assert.equal(
+    await page.getByLabel("Caption", { exact: true }).inputValue(),
+    "Auto-saved",
+  );
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(await pixels(), before);
+  await click("Back to photos");
+  assert.equal(await page.locator(".clip-mark").count(), 3);
+  assert.equal(await page.locator(".offer").count(), 0);
+  // Reset removes the auto-saved photos, but not the drafts.
+  await click("Reset");
+  await new Promise((resolve) => setTimeout(resolve, 2500));
+  await shell("am force-stop com.snapbooth.app");
+  await shell("am start -W -n com.snapbooth.app/.MainActivity");
+  page = await reopened();
+  await page
+    .getByRole("button", { name: "Drafts (2)" })
+    .waitFor({ state: "attached" });
+  assert.equal(await page.locator(".offer").count(), 0);
+  const keys = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        indexedDB.open("snapbooth", 1).onsuccess = ({ target }) => {
+          target.result
+            .transaction("drafts")
+            .objectStore("drafts")
+            .getAllKeys().onsuccess = (e) => resolve(e.target.result);
+        };
+      }),
+  );
+  assert.equal(keys.filter((key) => key.startsWith("auto")).length, 0);
+  console.log("Android: session restored after a stop, and removed by Reset");
 } finally {
   await Promise.all(devices.map((device) => device.close()));
 }

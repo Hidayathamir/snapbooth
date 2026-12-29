@@ -55,6 +55,10 @@ two photos. There are 26 templates in four groups. You can change:
 PNG saves the full composition. GIF cycles through individual photos
 with your template, caption, stickers and filter at 850 ms per frame.
 
+The Android app also saves the open session automatically. If Android closes
+the app, select Continue at the next start. Reset removes this copy. The
+website does not do this, because other people can use the same browser.
+
 Turn on Video clip at the camera to record the last 3 seconds before each
 photo. Customize then shows Download video and Share video. The clips play
 together in the strip, with your crops, colors and background, and stop on

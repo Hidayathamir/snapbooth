@@ -15,6 +15,8 @@ import BackgroundPicker from "./BackgroundPicker";
 import { useHistory } from "./history";
 import DraftTools from "./DraftTools";
 import { getClip } from "./clip";
+import { clearSession, useAutosave } from "./autosave";
+import { isApp } from "./files";
 
 function Photo({ shot }: { shot: HTMLCanvasElement }) {
   return (
@@ -37,7 +39,14 @@ export default function App() {
         <h1>Snapbooth</h1>
         <span>✦</span>
       </header>
-      <Booth key={generation} reset={() => reset(generation + 1)} />
+      <Booth
+        key={generation}
+        reset={() => {
+          // Reset also removes the auto-saved photos from the device.
+          if (isApp) void clearSession().catch(() => {});
+          reset(generation + 1);
+        }}
+      />
       <footer>
         <ShieldCheck size={17} />
         Your photos stay on this device
@@ -71,6 +80,7 @@ function Booth({ reset }: { reset: () => void }) {
     () => slots.slice(0, count).flatMap((s) => (s ? [s.image] : [])),
     [slots, count],
   );
+  const autosave = useAutosave(history.present, active, editing);
   const current = shots[active];
   const [drop, setDrop] = useState<number | null>(null);
   const moved = useRef(false);
@@ -230,6 +240,44 @@ function Booth({ reset }: { reset: () => void }) {
           }}
         />
       </nav>
+      {autosave.failed && (
+        <p role="alert">
+          Auto-save does not work now. Save a draft to keep your photos.
+        </p>
+      )}
+      {autosave.offered && (
+        <section className="offer" aria-label="Last session">
+          <p>
+            <strong>Continue your last session?</strong> New photos replace it.
+          </p>
+          <button
+            className="primary"
+            disabled={disabled}
+            onClick={async () => {
+              store(true);
+              report("");
+              try {
+                const last = await autosave.load();
+                update(last.project);
+                select(last.active);
+                edit(last.editing);
+              } catch {
+                report("Could not open the last session.");
+              } finally {
+                store(false);
+              }
+            }}
+          >
+            Continue
+          </button>
+          <button
+            disabled={disabled}
+            onClick={() => void autosave.discard().catch(() => {})}
+          >
+            Delete it
+          </button>
+        </section>
+      )}
       <div inert={storing}>
         {editing ? (
           <Editor

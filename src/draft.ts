@@ -1,9 +1,13 @@
 import { crop, type Shot } from "./session";
 import type { Project } from "./history";
 import { getClip, setClip } from "./clip";
+import { encode } from "./encode";
 import { compose, place, type Placed, type Sticker } from "./composition";
 
-async function store<T>(
+/** Records that start with this key belong to the auto-saved session. */
+export const autoKey = "auto";
+
+export async function store<T>(
   mode: IDBTransactionMode,
   request: (table: IDBObjectStore) => IDBRequest<T>,
 ) {
@@ -23,14 +27,6 @@ async function store<T>(
   } finally {
     db.close();
   }
-}
-function encode(canvas: HTMLCanvasElement) {
-  return new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(Error("Encoding failed"))),
-      "image/png",
-    ),
-  );
 }
 async function pack(shot: Shot) {
   const { source, background: bg, x, y, zoom, adjustments } = shot;
@@ -111,7 +107,7 @@ export async function saveDraft(
   };
   await store("readwrite", (table) => table.put(saved, id));
 }
-async function decode(blob: Blob) {
+export async function decode(blob: Blob) {
   const bitmap = await createImageBitmap(blob);
   const canvas = document.createElement("canvas");
   canvas.width = bitmap.width;
@@ -170,12 +166,17 @@ export async function listDrafts() {
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) return;
+      const id = String(cursor.key);
+      if (id.startsWith(autoKey)) {
+        cursor.continue();
+        return;
+      }
       const {
         name = "Saved draft",
         savedAt = 0,
         thumb,
       } = cursor.value as Saved;
-      drafts.push({ id: String(cursor.key), name, savedAt, thumb });
+      drafts.push({ id, name, savedAt, thumb });
       cursor.continue();
     };
     return request;

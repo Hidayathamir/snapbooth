@@ -1,3 +1,5 @@
+import { encodeWorker } from "./encode";
+
 /** One picture of a clip. The photo itself is at time 0, so times are negative. */
 export type ClipFrame = { time: number; image: Blob };
 export const clipSeconds = 3;
@@ -17,9 +19,7 @@ export function frameAt(frames: ClipFrame[], time: number) {
 
 /** Records small pictures from the camera. It keeps only the last seconds. */
 export function recorder(video: HTMLVideoElement, mirror: boolean) {
-  const worker = new Worker(new URL("./clip.worker.ts", import.meta.url), {
-    type: "module",
-  });
+  const worker = encodeWorker();
   const scale = Math.min(1, 720 / video.videoWidth);
   const size = {
     resizeWidth: Math.max(1, Math.round(video.videoWidth * scale)),
@@ -41,7 +41,9 @@ export function recorder(video: HTMLVideoElement, mirror: boolean) {
     waiting.set(id, { time: performance.now() / 1000, target: frames });
     try {
       const picture = await createImageBitmap(video, size);
-      worker.postMessage({ id, picture, mirror }, [picture]);
+      worker.postMessage({ id, picture, mirror, type: "image/jpeg" }, [
+        picture,
+      ]);
     } catch {
       waiting.delete(id);
     }

@@ -5,10 +5,11 @@ const c = canvas.getContext("2d")!;
 const send = postMessage as (message: unknown) => void;
 
 addEventListener("message", async ({ data }: MessageEvent) => {
-  const { id, picture, mirror } = data as {
+  const { id, picture, mirror, type } = data as {
     id: number;
     picture: ImageBitmap;
     mirror: boolean;
+    type: string;
   };
   // Setting the size also resets the mirror.
   canvas.width = picture.width;
@@ -20,10 +21,7 @@ addEventListener("message", async ({ data }: MessageEvent) => {
   c.drawImage(picture, 0, 0);
   picture.close();
   try {
-    const image = await canvas.convertToBlob({
-      type: "image/jpeg",
-      quality: 0.85,
-    });
+    const image = await canvas.convertToBlob({ type, quality: 0.85 });
     send({ id, image });
   } catch {
     send({ id });
