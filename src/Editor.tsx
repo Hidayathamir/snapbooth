@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Download } from "lucide-react";
+import PrintPanel from "./PrintPanel";
 import { type Border } from "./strip";
 import {
   compose,
@@ -224,6 +225,7 @@ export default function Editor({
           GIFs loop through the photos one at a time.
         </p>
         {failed && <p role="alert">Could not save the strip. Try again.</p>}
+        <PrintPanel source={canvas} saving={saving} lock={lock} />
       </div>
     </section>
   );

@@ -203,6 +203,20 @@ try {
       const data = await readFile(await download.path());
       assert.equal(data.readUInt32BE(16), 1200);
       assert.equal(data.readUInt32BE(20), count === 3 ? 2630 : 3480);
+      await page.getByText("Print layout", { exact: true }).click();
+      await page
+        .getByLabel("Paper size")
+        .selectOption(count === 3 ? "A4" : "4 × 6 in (4R)");
+      await page
+        .getByLabel("Copies per page")
+        .selectOption(String(count === 3 ? 4 : 2));
+      const pdfEvent = page.waitForEvent("download");
+      await click("Download PDF");
+      const pdf = await pdfEvent;
+      assert.match(pdf.suggestedFilename(), /^snapbooth-(A4|4R)-\d+\.pdf$/);
+      const body = (await readFile(await pdf.path())).toString("latin1");
+      assert(body.startsWith("%PDF-"));
+      assert.equal(body.match(/\/I0 Do/g)?.length, count === 3 ? 4 : 2);
       assert(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

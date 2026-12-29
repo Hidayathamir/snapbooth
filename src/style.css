@@ -495,3 +495,21 @@ footer {
   flex-basis: 100%;
   text-align: center;
 }
+.print-panel select {
+  background: #fff2da;
+  color: #481312;
+  border-radius: 10px;
+  padding: 10px;
+  margin-left: 8px;
+}
+.print-panel label {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.print-panel canvas {
+  max-height: 30vh;
+  max-width: 100%;
+}
