@@ -1,5 +1,6 @@
 import { crop, type Shot } from "./session";
 import type { Project } from "./history";
+import { getClip, setClip } from "./clip";
 import { compose, place, type Placed, type Sticker } from "./composition";
 
 async function store<T>(
@@ -39,6 +40,7 @@ async function pack(shot: Shot) {
     zoom,
     adjustments,
     source: await encode(source),
+    clip: getClip(source),
     background: bg && {
       name: bg.name,
       color: bg.color,
@@ -135,7 +137,9 @@ export async function loadDraft(id: string) {
       mask: await decode(bg.mask),
       picture: bg.picture && (await decode(bg.picture)),
     };
-    slots.push(crop(await decode(source), zoom, x, y, background, adjustments));
+    const original = await decode(source);
+    setClip(original, shot.clip);
+    slots.push(crop(original, zoom, x, y, background, adjustments));
   }
   const stickers: Placed[] = [];
   for (const [i, sticker] of saved.options.stickers.entries()) {

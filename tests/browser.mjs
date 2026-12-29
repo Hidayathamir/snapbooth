@@ -57,6 +57,10 @@ try {
     await page.locator(".paper canvas").waitFor();
     assert.equal(await page.locator(".screen-flash").count(), 0);
     if (width === 375) {
+      const clip = page.getByRole("button", { name: "Video clip" });
+      assert.equal(await clip.getAttribute("aria-pressed"), "false");
+      await clip.click();
+      await page.screenshot({ path: "/tmp/opencode/cam-375.png" });
       await click("Take all (3)");
       await page.locator(".paper canvas").nth(1).waitFor();
       await click("Cancel");
@@ -64,7 +68,78 @@ try {
       await click("Take all (2)");
       await page.locator(".paper canvas").nth(3).waitFor({ timeout: 9500 });
       await page.locator("video").waitFor({ state: "detached" });
-      assert(await page.getByText("Customize").isEnabled());
+      // The first photo has no clip, and the other three have one.
+      assert.equal(await page.locator(".clip-mark").count(), 3);
+      await click("Customize");
+      const inspect = async (path) => {
+        const data = await readFile(path);
+        assert.equal(data.toString("ascii", 4, 8), "ftyp");
+        return page.evaluate(async (base64) => {
+          const video = document.createElement("video");
+          video.muted = true;
+          video.src = `data:video/mp4;base64,${base64}`;
+          await new Promise((resolve, reject) => {
+            video.onloadeddata = resolve;
+            video.onerror = () => reject(Error("The video does not play"));
+          });
+          const c = document.createElement("canvas");
+          c.width = video.videoWidth;
+          c.height = video.videoHeight;
+          const x = c.getContext("2d");
+          const at = async (time) => {
+            video.currentTime = time;
+            await new Promise((resolve) => (video.onseeked = resolve));
+            x.drawImage(video, 0, 0);
+            // The pixels of each quarter of the strip.
+            return [0, 1, 2, 3].map((i) => {
+              const h = Math.floor(c.height / 4);
+              const { data } = x.getImageData(0, i * h, c.width, h);
+              return data;
+            });
+          };
+          const a = await at(0.3);
+          const others = [await at(0.7), await at(1.2), await at(1.9)];
+          const changed = a.map((part, i) => {
+            const sums = others.map((b) => {
+              let sum = 0;
+              for (let j = 0; j < part.length; j += 40)
+                sum += Math.abs(part[j] - b[i][j]) > 40;
+              return sum;
+            });
+            return Math.max(...sums);
+          });
+          return { size: [c.width, c.height], time: video.duration, changed };
+        }, data.toString("base64"));
+      };
+      const videoEvent = page.waitForEvent("download", { timeout: 60000 });
+      const began = Date.now();
+      await click("Download video");
+      const film = await videoEvent;
+      console.log("video made in", Date.now() - began, "ms");
+      assert.match(film.suggestedFilename(), /^snapbooth-\d+\.mp4$/);
+      const info = await inspect(await film.path());
+      assert.deepEqual(info.size, [656, 1920]);
+      assert(Math.abs(info.time - 4.5) < 0.1);
+      // Only the photos with a clip move.
+      assert(info.changed[0] < 20, String(info.changed));
+      assert(
+        info.changed.slice(1).every((n) => n > 50),
+        String(info.changed),
+      );
+      await film.saveAs("/tmp/opencode/strip.mp4");
+      // A draft keeps the clips.
+      page.once("dialog", (dialog) => dialog.accept());
+      await click("Save draft");
+      await click("Drafts (1)");
+      await page.reload();
+      await click("Drafts (1)");
+      await page.getByRole("button", { name: /^Open / }).click();
+      await click("Back to photos");
+      assert.equal(await page.locator(".clip-mark").count(), 3);
+      await click("Drafts (1)");
+      page.once("dialog", (dialog) => dialog.accept());
+      await page.getByRole("button", { name: /^Delete / }).click();
+      await page.locator(".drafts").waitFor({ state: "detached" });
       await click("Reset");
       await click("Start camera");
     }

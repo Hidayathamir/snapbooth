@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Download, ImagePlus, Share2 } from "lucide-react";
 import PrintPanel from "./PrintPanel";
+import VideoPanel from "./VideoPanel";
 import StickerLayer from "./StickerLayer";
 import { saveFile, shareFile } from "./files";
-import { readSticker } from "./session";
+import { readSticker, type Shot } from "./session";
 import { filters, type Border } from "./strip";
 import {
   captionColors,
@@ -38,6 +39,7 @@ const colors = {
 
 export default function Editor({
   shots,
+  originals,
   onBack,
   options,
   update,
@@ -49,6 +51,7 @@ export default function Editor({
   saving: boolean;
   lock: (saving: boolean) => void;
   shots: HTMLCanvasElement[];
+  originals: Shot[];
   onBack: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -552,6 +555,12 @@ export default function Editor({
             Choose WhatsApp in the share menu to send the finished PNG.
           </p>
         )}
+        <VideoPanel
+          shots={originals}
+          options={options}
+          saving={saving}
+          lock={lock}
+        />
         <PrintPanel source={canvas} saving={saving} lock={lock} />
       </div>
     </section>

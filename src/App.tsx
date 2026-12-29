@@ -14,6 +14,7 @@ import Editor from "./Editor";
 import BackgroundPicker from "./BackgroundPicker";
 import { useHistory } from "./history";
 import DraftTools from "./DraftTools";
+import { getClip } from "./clip";
 
 function Photo({ shot }: { shot: HTMLCanvasElement }) {
   return (
@@ -56,6 +57,7 @@ function Booth({ reset }: { reset: () => void }) {
   const [camera, open] = useState(false);
   const [duration, setDuration] = useState(3);
   const [rear, setRear] = useState(false);
+  const [filming, film] = useState(false);
   const fallback = useCallback(() => {
     setRear(false);
     report("Back camera unavailable. Using the front camera.");
@@ -232,6 +234,7 @@ function Booth({ reset }: { reset: () => void }) {
         {editing ? (
           <Editor
             shots={photos}
+            originals={shots.flatMap((s) => (s ? [s] : []))}
             onBack={() => edit(false)}
             options={options}
             update={(patch, group) =>
@@ -282,6 +285,8 @@ function Booth({ reset }: { reset: () => void }) {
                       duration={duration}
                       key={rear ? "back" : "front"}
                       rear={rear}
+                      filming={filming}
+                      film={film}
                       fallback={fallback}
                       flip={() => {
                         report("");
@@ -537,6 +542,11 @@ function Booth({ reset }: { reset: () => void }) {
                     }}
                   >
                     {shot ? <Photo shot={shot.image} /> : i + 1}
+                    {shot && getClip(shot.source) && (
+                      <span className="clip-mark" title="Has a video clip">
+                        ▶
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>

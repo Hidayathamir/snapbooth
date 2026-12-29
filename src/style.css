@@ -703,3 +703,29 @@ body:has(.viewfinder.expanded) {
   min-height: 44px;
   font-size: 13px;
 }
+.clip-control {
+  position: absolute;
+  right: 16px;
+  top: 72px;
+}
+button.clip-control[aria-pressed="true"]:enabled {
+  background: #ffe8c3;
+  color: #47120f;
+}
+.clip-control.recording {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #1b090ab3;
+  color: #ff7a6b;
+  font-size: 14px;
+}
+.clip-mark {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: #1b090ab3;
+  color: #ffe8c3;
+  font: 11px sans-serif;
+}

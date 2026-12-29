@@ -101,6 +101,7 @@ try {
   await click("Use back");
   await live();
   assert.equal(await facing(), "environment");
+  await click("Video clip");
   await click("Take all (3)");
   await page.locator(".paper canvas").nth(3).waitFor({ timeout: 30000 });
   // A blank frame would have a single colour.
@@ -120,7 +121,9 @@ try {
   console.log("Android: front and back camera capture verified");
 
   // The emulator scene has no person. This message proves the model ran offline.
-  await page.locator("summary", { hasText: "Photo background" }).dispatchEvent("click");
+  await page
+    .locator("summary", { hasText: "Photo background" })
+    .dispatchEvent("click");
   await click("Blur");
   await page.getByText(/No person found/).waitFor({ timeout: 60000 });
   console.log("Android: full screen and offline background model verified");
@@ -133,18 +136,28 @@ try {
       .filter({ hasText: `Saved to ${folder}/Snapbooth.` })
       .waitFor({ timeout: 30000 });
     const path = `/sdcard/${folder}/Snapbooth`;
-    const name = (await shell(`ls -t ${path}`)).split("\n")[0].trim();
+    const name = (await shell(`ls -1t ${path}`)).split("\n")[0].trim();
     assert.match(name, pattern);
     const file = await emulator.shell(`cat ${path}/${name}`);
     assert.equal(file.toString("latin1", 0, magic.length), magic);
     await shell(`rm ${path}/${name}`);
     return file;
   };
-  const png = await exported("Download PNG", "Pictures", /^snapbooth-.*\.png$/, "\x89PNG");
+  const png = await exported(
+    "Download PNG",
+    "Pictures",
+    /^snapbooth-.*\.png$/,
+    "\x89PNG",
+  );
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 3480]);
   await exported("Download GIF", "Pictures", /^snapbooth-.*\.gif$/, "GIF89a");
   await page.locator(".print-panel summary").dispatchEvent("click");
-  await exported("Download PDF", "Download", /^snapbooth-4R-\d+\.pdf$/, "%PDF-");
+  await exported(
+    "Download PDF",
+    "Download",
+    /^snapbooth-4R-\d+\.pdf$/,
+    "%PDF-",
+  );
   console.log("Android: PNG, GIF and PDF saved to shared folders");
 
   // Drag a sticker with a real touch on the screen.
@@ -179,10 +192,27 @@ try {
   await shell("screencap -p /sdcard/snapbooth-sticker.png");
   console.log("Android: sticker moved by touch");
 
+  assert.equal(await page.locator(".sticker").count(), 1);
+  const began = Date.now();
+  await click("Download video");
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Saved to Movies/Snapbooth." })
+    .waitFor({ timeout: 120000 });
+  const movie = (await shell("ls -1t /sdcard/Movies/Snapbooth"))
+    .split("\n")[0]
+    .trim();
+  assert.match(movie, /^snapbooth-\d+\.mp4$/);
+  const film = await emulator.shell(`cat /sdcard/Movies/Snapbooth/${movie}`);
+  assert.equal(film.toString("latin1", 4, 8), "ftyp");
+  console.log(`Android: video strip saved (${Date.now() - began} ms)`);
+
   await click("Share via WhatsApp");
   let chooser = false;
   for (let i = 0; i < 20 && !chooser; i++) {
-    chooser = /mCurrentFocus=.*(Chooser|Resolver)/.test(await shell("dumpsys window"));
+    chooser = /mCurrentFocus=.*(Chooser|Resolver)/.test(
+      await shell("dumpsys window"),
+    );
     if (!chooser) await new Promise((resolve) => setTimeout(resolve, 500));
   }
   assert(chooser, "Share menu did not open");
@@ -210,6 +240,39 @@ try {
   await focused(/com\.snapbooth\.app/);
   assert.equal(await page.locator(".paper canvas").count(), 4);
   console.log("Android: Back steps out of each screen and keeps the photos");
+
+  // Many drafts. Tap OK on the real Android dialog. An answer from the
+  // debugger leaves that dialog open, and it then takes the Back press.
+  page.on("dialog", () => {});
+  const saving = click("Save draft");
+  let ok;
+  for (let i = 0; i < 10 && !ok; i++) {
+    await shell("uiautomator dump /sdcard/snapbooth-ui.xml");
+    ok = (await shell("cat /sdcard/snapbooth-ui.xml")).match(
+      /android:id\/button1"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/,
+    );
+  }
+  assert(ok, "The save question did not appear");
+  const [left, top, right, bottom] = ok.slice(1).map(Number);
+  await shell(`input tap ${(left + right) / 2} ${(top + bottom) / 2}`);
+  await saving;
+  await page.getByText(/^Saved “/).waitFor({ timeout: 60000 });
+  await click("Save as new");
+  await click("Drafts (2)");
+  await page.locator(".drafts li").nth(1).waitFor();
+  await back();
+  await page.locator(".drafts").waitFor({ state: "detached" });
+  await page.reload();
+  await click("Drafts (2)");
+  await page
+    .locator(".drafts li")
+    .first()
+    .getByRole("button", { name: /^Open / })
+    .dispatchEvent("click");
+  await page.getByText(/^Opened “/).waitFor({ timeout: 60000 });
+  assert.equal(await page.locator(".paper canvas").count(), 4);
+  assert.equal(await page.locator(".clip-mark").count(), 3);
+  console.log("Android: drafts saved, listed and opened with clips");
 } finally {
   await Promise.all(devices.map((device) => device.close()));
 }

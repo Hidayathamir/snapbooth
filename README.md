@@ -8,8 +8,8 @@ on Linux. For Android Studio, run `npm run android:sync` and open `android/`.
 The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`.
 It bundles the local `dist` folder, including the background model. It does
 not connect to the Wi-Fi preview server. Browser and app drafts are separate.
-The app saves PNG and GIF files to Pictures/Snapbooth and PDF files to
-Download/Snapbooth. Android 9 and older ask you to select a folder.
+The app saves PNG and GIF files to Pictures/Snapbooth, videos to
+Movies/Snapbooth and PDF files to Download/Snapbooth. Android 9 and older ask you to select a folder.
 The Back button closes one screen at a time. On the main screen, it moves the
 app to the background. Android can still close background apps, so save a draft
 if you want to continue later.
@@ -54,6 +54,12 @@ two photos. There are 26 templates in four groups. You can change:
 
 PNG saves the full composition. GIF cycles through individual photos
 with your template, caption, stickers and filter at 850 ms per frame.
+
+Turn on Video clip at the camera to record the last 3 seconds before each
+photo. Customize then shows Download video and Share video. The clips play
+together in the strip, with your crops, colors and background, and stop on
+the finished photos. The video is an MP4 without sound. It needs a browser
+with WebCodecs. Clips stay on your device and are saved in drafts.
 
 Select Share via WhatsApp to open the device share menu with the finished
 PNG. Choose WhatsApp and a recipient, then confirm in WhatsApp. This needs

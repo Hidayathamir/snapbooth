@@ -2,10 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { Camera as Lens, SwitchCamera, X } from "lucide-react";
 import { frame, type Shot } from "./session";
 import { remaining } from "./countdown";
+import { recorder, setClip } from "./clip";
 
 type Props = {
   duration: number;
   rear: boolean;
+  /** Also record a short clip before each photo. */
+  filming: boolean;
+  film: (value: boolean) => void;
   fallback: () => void;
   flip: () => void;
   onShot: (shot: Shot) => void;
@@ -18,6 +22,8 @@ type Props = {
 export default function Camera({
   duration,
   rear,
+  filming,
+  film,
   fallback,
   flip,
   onShot,
@@ -33,6 +39,7 @@ export default function Camera({
   const [flash, setFlash] = useState(false);
   const [lit, setLit] = useState(false);
   const timer = useRef(0);
+  const clip = useRef<ReturnType<typeof recorder>>(null);
   const save = useRef(onShot);
   useEffect(() => {
     save.current = onShot;
@@ -69,11 +76,14 @@ export default function Camera({
       closed = true;
       stop();
       clearInterval(timer.current);
+      clip.current?.stop();
     };
   }, [onError, rear, fallback]);
   function cancel() {
     setLit(false);
     clearInterval(timer.current);
+    clip.current?.stop();
+    clip.current = null;
     lock(false);
     setSeconds(0);
   }
@@ -81,6 +91,7 @@ export default function Camera({
     let start = performance.now();
     lock(true);
     setSeconds(duration);
+    if (filming) clip.current = recorder(video.current!, !rear);
     timer.current = window.setInterval(() => {
       const elapsed = performance.now() - start;
       const left = remaining(elapsed, duration);
@@ -88,7 +99,9 @@ export default function Camera({
       setSeconds(left);
       if (!left) {
         try {
-          save.current(frame(video.current!, !rear));
+          const shot = frame(video.current!, !rear);
+          setClip(shot.source, clip.current?.take());
+          save.current(shot);
           if (--total === 0) cancel();
           else {
             start = performance.now();
@@ -127,6 +140,19 @@ export default function Camera({
           onClick={() => setFlash(!flash)}
         >
           Flash: {flash ? "On" : "Off"}
+        </button>
+      )}
+      {seconds ? (
+        filming && <span className="clip-control recording">● Clip</span>
+      ) : (
+        <button
+          aria-label="Video clip"
+          aria-pressed={filming}
+          className="secondary clip-control text-sm"
+          disabled={!ready}
+          onClick={() => film(!filming)}
+        >
+          Video clip: {filming ? "On" : "Off"}
         </button>
       )}
       {lit && <div aria-hidden="true" className="screen-flash" />}

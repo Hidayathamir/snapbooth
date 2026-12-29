@@ -44,7 +44,10 @@ public class FilesPlugin extends Plugin {
             return;
         }
         boolean image = type.startsWith("image/");
-        String folder = (image ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS) + "/Snapbooth";
+        boolean video = type.startsWith("video/");
+        String folder =
+            (image ? Environment.DIRECTORY_PICTURES : video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_DOWNLOADS) +
+            "/Snapbooth";
         ContentResolver resolver = getContext().getContentResolver();
         ContentValues values = new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
@@ -54,7 +57,11 @@ public class FilesPlugin extends Plugin {
         Uri uri = null;
         try {
             uri = resolver.insert(
-                image ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI : MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                image
+                    ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    : video
+                        ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                        : MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                 values
             );
             write(call, uri);
