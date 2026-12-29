@@ -209,7 +209,7 @@ try {
         );
       }
       await click("Strip");
-      await page.getByLabel("Caption").fill("Our day");
+      await page.getByLabel("Caption", { exact: true }).fill("Our day");
       await click("Add Hearts");
       const gifEvent = page.waitForEvent("download");
       await click("Download GIF");
@@ -219,7 +219,7 @@ try {
       assert.equal(gifData.readUInt16LE(8), 545);
       assert.equal(gifData.toString("hex").split("21f904").length - 1, count);
       await click("Remove sticker");
-      await page.getByLabel("Caption").fill("");
+      await page.getByLabel("Caption", { exact: true }).fill("");
       assert.deepEqual(await pixel(100), [255, 0, 0, 255]);
       await page.evaluate(() => {
         const c = document.querySelector("canvas");
@@ -335,11 +335,23 @@ try {
     await page.waitForTimeout(100);
     assert.equal(await image(), plain);
     await page.getByLabel("Title", { exact: true }).fill("Our own title");
-    await page.getByLabel("Caption").fill("Family day");
+    await page.getByLabel("Caption", { exact: true }).fill("Family day");
     await click("Undo");
-    assert.equal(await page.getByLabel("Caption").inputValue(), "");
+    assert.equal(
+      await page.getByLabel("Caption", { exact: true }).inputValue(),
+      "",
+    );
     await click("Redo");
-    assert.equal(await page.getByLabel("Caption").inputValue(), "Family day");
+    assert.equal(
+      await page.getByLabel("Caption", { exact: true }).inputValue(),
+      "Family day",
+    );
+    for (const font of ["Handwriting", "Elegant", "Comic", "Modern"])
+      await changes(() => click(font));
+    await changes(() =>
+      page.getByLabel("Caption background color").fill("#203040"),
+    );
+    await changes(() => page.getByLabel("Caption text color").fill("#fff0aa"));
     const bare = await image();
     await changes(() => click("Add Hearts"));
     await changes(() => click("Add Stars"));
@@ -378,7 +390,10 @@ try {
     await page.getByText("Draft saved in this browser.").waitFor();
     await page.reload();
     await click("Open draft");
-    assert.equal(await page.getByLabel("Caption").inputValue(), "Family day");
+    assert.equal(
+      await page.getByLabel("Caption", { exact: true }).inputValue(),
+      "Family day",
+    );
     assert.equal(
       await page
         .getByRole("button", { name: "Love Letter" })

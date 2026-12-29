@@ -1,10 +1,11 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Download, Share2 } from "lucide-react";
 import PrintPanel from "./PrintPanel";
 import StickerLayer from "./StickerLayer";
 import { saveFile, shareFile } from "./files";
 import { type Border } from "./strip";
 import {
+  captionColors,
   captionHeight,
   decorate,
   layer,
@@ -18,6 +19,7 @@ import {
   type Sticker,
   type Options,
 } from "./composition";
+import { fonts, loadFonts, type Font } from "./fonts";
 
 const colors = {
   White: "#ffffff",
@@ -59,7 +61,22 @@ export default function Editor({
     paper,
     ink,
   } = options;
-  const thumbs = useMemo(() => previews(shots, date), [shots, date]);
+  // Draw again when the fonts for the current text are ready.
+  const [ready, setReady] = useState("");
+  const texts = `${caption}${title ?? ""}${subtitle ?? ""} `;
+  useEffect(() => {
+    let old = false;
+    void loadFonts(texts).then(() => {
+      if (!old) setReady(texts);
+    });
+    return () => {
+      old = true;
+    };
+  }, [texts]);
+  const thumbs = useMemo(
+    () => (ready ? previews(shots, date) : []),
+    [shots, date, !ready],
+  );
   const base = useRef<HTMLCanvasElement>(null);
   const [active, activate] = useState(-1);
   const sticker = selected[active] as Placed | undefined;
@@ -133,11 +150,12 @@ export default function Editor({
     subtitle,
     paper,
     ink,
+    ready,
   ]);
   // Moving a sticker redraws only this layer.
   useLayoutEffect(() => {
     decorate(canvas.current!, base.current!, options);
-  }, [shots, options]);
+  }, [shots, options, ready]);
   async function download(format: "png" | "gif") {
     lock(true);
     setSaved("");
@@ -317,6 +335,46 @@ export default function Editor({
           disabled={saving}
           onChange={(e) => update({ caption: e.target.value }, "caption")}
         />
+        {caption.trim() && (
+          <>
+            <div className="mt-2">
+              {(Object.keys(fonts) as Font[]).map((name) => (
+                <button
+                  key={name}
+                  disabled={saving}
+                  aria-pressed={(options.font ?? "Lobster") === name}
+                  style={{ fontFamily: fonts[name] }}
+                  onClick={() => update({ font: name })}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 mt-2 justify-center md:justify-start">
+              {(
+                [
+                  ["background", "captionPaper", captionColors.paper],
+                  ["text", "captionColor", captionColors.text],
+                ] as const
+              ).map(([label, key, normal]) => (
+                <label
+                  key={key}
+                  className="inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <input
+                    type="color"
+                    aria-label={`Caption ${label} color`}
+                    className="size-11 cursor-pointer"
+                    disabled={saving}
+                    value={options[key] ?? normal}
+                    onChange={(e) => update({ [key]: e.target.value }, key)}
+                  />
+                  Caption {label}
+                </label>
+              ))}
+            </div>
+          </>
+        )}
         <h2>Stickers</h2>
         {(Object.keys(stickers) as Sticker[]).map((name) => (
           <button

@@ -18,6 +18,9 @@
   "dependencies": {
     "@capacitor/android": "^8.7.2",
     "@capacitor/core": "^8.7.2",
+    "@fontsource/bangers": "^6.0.1",
+    "@fontsource/caveat": "^6.0.1",
+    "@fontsource/playfair-display": "^6.0.1",
     "@mediapipe/tasks-vision": "^1.5.0",
     "gifenc": "^1.0.3",
     "jspdf": "^4.2.1",

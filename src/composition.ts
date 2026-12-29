@@ -1,7 +1,8 @@
 import { paint, type Border, type Filter } from "./strip";
 import { ticket } from "./ticket";
 import { keepsakes, drawKeepsake, type Keepsake } from "./keepsakes";
-import type { Look } from "./look";
+import { fit, type Look } from "./look";
+import { fonts, type Font } from "./fonts";
 
 export type Template = "Classic" | "Theater Ticket" | Keepsake;
 export const templates: Template[] = [
@@ -69,7 +70,11 @@ export type Options = {
   subtitle?: string;
   paper?: string;
   ink?: string;
+  font?: Font;
+  captionColor?: string;
+  captionPaper?: string;
 };
+export const captionColors = { text: "#531b20", paper: "#fff2da" };
 type Themed = Pick<
   Options,
   "template" | "date" | "title" | "subtitle" | "paper" | "ink"
@@ -195,7 +200,10 @@ export const captionHeight = 160;
 export function decorate(
   target: HTMLCanvasElement,
   base: HTMLCanvasElement,
-  options: Pick<Options, "caption" | "stickers">,
+  options: Pick<
+    Options,
+    "caption" | "stickers" | "font" | "captionColor" | "captionPaper"
+  >,
 ) {
   const caption = options.caption.trim();
   target.width = base.width;
@@ -204,14 +212,16 @@ export function decorate(
   c.drawImage(base, 0, 0);
   c.textAlign = "center";
   if (caption) {
-    c.fillStyle = "#fff2da";
+    c.fillStyle = options.captionPaper ?? captionColors.paper;
     c.fillRect(0, base.height, target.width, captionHeight);
-    c.fillStyle = "#531b20";
-    c.font = "68px Lobster, cursive";
-    c.fillText(
+    c.fillStyle = options.captionColor ?? captionColors.text;
+    fit(
+      c,
       caption,
       target.width / 2,
       base.height + 101,
+      68,
+      fonts[options.font ?? "Lobster"],
       target.width - 110,
     );
   }
