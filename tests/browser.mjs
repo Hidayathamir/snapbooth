@@ -197,6 +197,18 @@ try {
         "Valentine",
         "Date Night",
         "Wedding",
+        "New Baby",
+        "Mother's Day",
+        "Father's Day",
+        "Engagement",
+        "Our Story",
+        "Graduation",
+        "Ramadan",
+        "Retro Film",
+        "Comic Book",
+        "Newspaper",
+        "Travel Postcard",
+        "Minimal",
       ]) {
         await click(name);
         assert.equal(
@@ -212,7 +224,7 @@ try {
         );
       }
       await click("Classic");
-      assert.equal(await page.locator(".template-grid img").count(), 14);
+      assert.equal(await page.locator(".template-grid img").count(), 26);
       for (const layout of ["Grid", "Polaroid", "Horizontal"]) {
         await click(layout);
         assert.equal(

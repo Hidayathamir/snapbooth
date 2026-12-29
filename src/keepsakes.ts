@@ -1,4 +1,6 @@
 import { fit, photo, type Look } from "./look";
+import { fonts } from "./fonts";
+import { motifs } from "./motifs";
 
 export const keepsakes = {
   "Family Album": ["#f8edce", "#354c3c", "Our Family", "TOGETHER AT HOME"],
@@ -13,23 +15,34 @@ export const keepsakes = {
   Valentine: ["#ffcfdb", "#971333", "Be Mine", "HAPPY VALENTINE’S DAY"],
   "Date Night": ["#201a47", "#ffdfad", "Date Night", "UNDER THE SAME STARS"],
   Wedding: ["#fffaf0", "#675839", "Just Married", "OUR WEDDING DAY"],
+  "New Baby": ["#dff0f8", "#34607f", "Hello, Baby", "WELCOME TO THE FAMILY"],
+  "Mother's Day": ["#fde8ef", "#9c3a5f", "For Mom", "HAPPY MOTHER’S DAY"],
+  "Father's Day": ["#dfe9ee", "#24445c", "Best Dad", "HAPPY FATHER’S DAY"],
+  Engagement: ["#f8eeee", "#7c4a55", "We Said Yes", "OUR ENGAGEMENT"],
+  "Our Story": ["#f3e3cf", "#5b3423", "Our Story", "CHAPTER BY CHAPTER"],
+  Graduation: ["#14284b", "#ffd98a", "We Did It!", "CONGRATULATIONS, GRADUATE"],
+  Ramadan: ["#2b1d4f", "#f8d68a", "Ramadan Kareem", "A MONTH OF MERCY"],
+  "Retro Film": ["#191613", "#ffc94d", "Our Movie", "35 MM · COLOR FILM"],
+  "Comic Book": ["#ffdf3d", "#1a1a1a", "Super Us!", "THE FUN NEVER ENDS"],
+  Newspaper: ["#f4efe2", "#1d1a17", "The Happy Times", "GOOD NEWS EVERY DAY"],
+  "Travel Postcard": ["#fdf6e6", "#1f4f7a", "Greetings!", "WISH YOU WERE HERE"],
+  Minimal: ["#f7f5f1", "#2b2b2b", "Moments", "TOGETHER"],
 } as const;
 
 export type Keepsake = keyof typeof keepsakes;
-export function drawKeepsake(
-  canvas: HTMLCanvasElement,
-  photos: HTMLCanvasElement,
-  count: number,
+/** Draws everything except the photos, for a page of any size. */
+export function keepsakePage(
+  c: CanvasRenderingContext2D,
+  width: number,
+  height: number,
   date: Date,
   name: Keepsake,
-  { paper, ink, title, subtitle, radius }: Look,
+  { paper, ink, title, subtitle }: Look,
 ) {
-  const footer = 340 + count * 800;
-  canvas.width = 1200;
-  canvas.height = footer + 192;
-  const c = canvas.getContext("2d")!;
+  const footer = height - 192;
+  const middle = width / 2;
   c.fillStyle = paper;
-  c.fillRect(0, 0, 1200, canvas.height);
+  c.fillRect(0, 0, width, height);
   c.textAlign = "center";
   function dot(x: number, y: number, r: number, color: string) {
     c.beginPath();
@@ -77,7 +90,7 @@ export function drawKeepsake(
         c.fillText("★", 0, -48);
         break;
       case "Autumn":
-        c.rotate(x < 600 ? -0.55 : 0.55);
+        c.rotate(x < middle ? -0.55 : 0.55);
         c.fillStyle = "#d15c24";
         c.beginPath();
         c.moveTo(0, -76);
@@ -97,7 +110,7 @@ export function drawKeepsake(
         c.stroke();
         break;
       case "Valentine":
-        c.rotate(x < 600 ? -0.22 : 0.22);
+        c.rotate(x < middle ? -0.22 : 0.22);
         c.font = "165px serif";
         c.fillStyle = ink;
         c.fillText("♥", 0, 52);
@@ -145,7 +158,7 @@ export function drawKeepsake(
         dot(0, 0, 22, "#ffbe4f");
         break;
       case "Love Letter":
-        c.rotate(x < 600 ? -0.25 : 0.25);
+        c.rotate(x < middle ? -0.25 : 0.25);
         c.fillStyle = "#db425c";
         c.font = "125px serif";
         c.fillText("♥", 0, 40);
@@ -186,15 +199,25 @@ export function drawKeepsake(
         c.fillStyle = "#b34732";
         c.font = "54px serif";
         c.fillText("♥", 0, 28);
+        break;
+      default:
+        if (name in motifs)
+          motifs[name as keyof typeof motifs](
+            c,
+            ink,
+            paper,
+            x < middle ? -1 : 1,
+          );
     }
     c.restore();
   }
-  for (let y = 0; y < canvas.height; y += 80) {
+  edges(c, name, ink, width, height);
+  for (let y = 0; y < height; y += 80) {
     if (name === "Family Album") {
       c.fillStyle = "#79957444";
-      c.fillRect(0, y, 1200, 40);
+      c.fillRect(0, y, width, 40);
     } else if (name === "Birthday") {
-      for (const x of [44, 1156]) {
+      for (const x of [44, width - 44]) {
         c.save();
         c.translate(x, y);
         c.rotate(y * 0.01 + x);
@@ -211,12 +234,17 @@ export function drawKeepsake(
         "Valentine",
         "Eid",
         "Date Night",
+        "New Baby",
+        "Mother's Day",
+        "Engagement",
+        "Graduation",
+        "Ramadan",
       ].includes(name) &&
       y % 400 === 0 &&
       y >= 400 &&
       y < footer
     ) {
-      for (const x of [48, 1152]) {
+      for (const x of [48, width - 48]) {
         c.save();
         c.translate(x, y);
         c.scale(0.54, 0.54);
@@ -226,31 +254,81 @@ export function drawKeepsake(
     }
   }
   if (name === "Family Album") {
-    for (let x = 0; x < 1200; x += 80) c.fillRect(x, 0, 40, canvas.height);
+    for (let x = 0; x < width; x += 80) c.fillRect(x, 0, 40, height);
     c.fillStyle = paper;
-    c.fillRect(65, 50, 1070, canvas.height - 100);
+    c.fillRect(65, 50, width - 130, height - 100);
   }
   if (name === "Anniversary" || name === "Love Letter") {
     c.strokeStyle = ink;
     c.lineWidth = 4;
     if (name === "Love Letter") c.setLineDash([18, 12]);
-    c.strokeRect(36, 36, 1128, canvas.height - 72);
+    c.strokeRect(36, 36, width - 72, height - 72);
     c.setLineDash([]);
-    if (name === "Anniversary") c.strokeRect(52, 52, 1096, canvas.height - 104);
+    if (name === "Anniversary") c.strokeRect(52, 52, width - 104, height - 104);
   }
-  motif(178, 177);
-  motif(1022, 177);
+  motif(middle - 422, 177);
+  motif(middle + 422, 177);
   c.fillStyle = ink;
   if (name === "Anniversary" || name === "Wedding")
-    fit(c, title, 600, 195, 116, "Georgia,serif", 665, "italic");
-  else fit(c, title, 600, 195, 108, "Lobster,cursive", 665);
-  fit(c, subtitle, 600, 271, 30, "monospace", 700, "bold");
+    fit(c, title, middle, 195, 116, "Georgia,serif", 665, "italic");
+  else if (name === "Newspaper")
+    fit(c, title, middle, 195, 104, fonts.Elegant, 610, "bold");
+  else if (name === "Comic Book")
+    fit(c, title, middle, 200, 132, fonts.Comic, 600);
+  else if (name === "Retro Film")
+    fit(c, title, middle, 195, 100, fonts.Modern, 640, "bold");
+  else if (name === "Minimal")
+    fit(c, title, middle, 195, 104, fonts.Modern, 1000, "bold");
+  else fit(c, title, middle, 195, 108, "Lobster,cursive", 640);
+  fit(c, subtitle, middle, 271, 30, "monospace", 700, "bold");
+  c.fillStyle = ink;
+  c.font = "bold 38px monospace";
+  c.fillText(
+    date.toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    }),
+    middle,
+    footer + 76,
+  );
+}
+
+export function drawKeepsake(
+  canvas: HTMLCanvasElement,
+  photos: HTMLCanvasElement,
+  count: number,
+  date: Date,
+  name: Keepsake,
+  look: Look,
+) {
+  canvas.width = 1200;
+  canvas.height = 532 + count * 800;
+  const c = canvas.getContext("2d")!;
+  keepsakePage(c, 1200, canvas.height, date, name, look);
+  const { ink, radius } = look;
   for (let i = 0; i < count; i++) {
     const y = 340 + i * 800;
-    c.fillStyle = name === "Anniversary" ? ink : "#fff";
-    c.beginPath();
-    c.roundRect(86, y - 14, 1028, 778, radius && radius + 14);
-    c.fill();
+    const edge =
+      name === "Newspaper"
+        ? 4
+        : name === "Retro Film" || name === "Minimal"
+          ? 0
+          : 14;
+    c.fillStyle = ["Anniversary", "Newspaper", "Comic Book"].includes(name)
+      ? ink
+      : "#fff";
+    if (edge) {
+      c.beginPath();
+      c.roundRect(
+        100 - edge,
+        y - edge,
+        1000 + 2 * edge,
+        750 + 2 * edge,
+        radius && radius + edge,
+      );
+      c.fill();
+    }
     photo(c, photos, i, 100, y, 1000, 750, radius);
     if (name === "Family Album") {
       for (const x of [132, 1068]) {
@@ -263,15 +341,83 @@ export function drawKeepsake(
       }
     }
   }
-  c.fillStyle = ink;
-  c.font = "bold 38px monospace";
-  c.fillText(
-    date.toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-    }),
-    600,
-    footer + 76,
-  );
+}
+
+/** Draws the side and edge patterns of the newer templates. */
+function edges(
+  c: CanvasRenderingContext2D,
+  name: Keepsake,
+  ink: string,
+  width: number,
+  height: number,
+) {
+  c.fillStyle = c.strokeStyle = ink;
+  if (name === "Retro Film") {
+    c.fillStyle = "#f5e7c8";
+    for (let y = 22; y < height - 40; y += 74)
+      for (const x of [24, width - 68]) {
+        c.beginPath();
+        c.roundRect(x, y, 44, 40, 9);
+        c.fill();
+      }
+  } else if (name === "Comic Book") {
+    c.fillStyle = "#f08a24";
+    for (let x = 14; x < width; x += 26)
+      for (let y = 14; y < height; y += 26) {
+        // The dots are larger near the left and right sides.
+        const r = 11 - Math.min(x, width - x) / 22;
+        if (r < 1.5) continue;
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.fill();
+      }
+  } else if (name === "Newspaper") {
+    for (const [y, line] of [
+      [62, 8],
+      [76, 2],
+      [230, 2],
+      [292, 2],
+      [height - 176, 2],
+      [height - 82, 8],
+    ])
+      c.fillRect(96, y, width - 192, line);
+  } else if (name === "Travel Postcard") {
+    // Airmail stripes.
+    c.save();
+    c.beginPath();
+    c.rect(0, 0, width, height);
+    c.rect(34, 34, width - 68, height - 68);
+    c.clip("evenodd");
+    for (let i = 0; i * 60 < height + width; i++) {
+      if (i % 2) continue;
+      c.fillStyle = i % 4 ? "#d2453c" : ink;
+      c.beginPath();
+      c.moveTo(0, i * 60);
+      c.lineTo(width, i * 60 - width);
+      c.lineTo(width, i * 60 + 60 - width);
+      c.lineTo(0, i * 60 + 60);
+      c.fill();
+    }
+    c.restore();
+  } else if (name === "Father's Day") {
+    c.globalAlpha = 0.16;
+    for (const x of [16, 40, 64, width - 70, width - 46, width - 22])
+      c.fillRect(x, 0, 6, height);
+    c.globalAlpha = 1;
+  } else if (name === "Our Story") {
+    c.lineWidth = 4;
+    c.setLineDash([4, 14]);
+    c.lineCap = "round";
+    for (const x of [43, width - 43]) {
+      c.beginPath();
+      c.moveTo(x, 60);
+      c.lineTo(x, height - 60);
+      c.stroke();
+    }
+    c.setLineDash([]);
+    c.fillStyle = "#c8434f";
+    c.font = "48px serif";
+    for (let y = 715; y < height - 192; y += 800)
+      for (const x of [43, width - 43]) c.fillText("♥", x, y + 16);
+  } else if (name === "Minimal") c.fillRect(width / 2 - 40, 300, 80, 4);
 }

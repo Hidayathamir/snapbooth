@@ -1,6 +1,11 @@
 import { paint, type Border, type Filter } from "./strip";
-import { ticket } from "./ticket";
-import { keepsakes, drawKeepsake, type Keepsake } from "./keepsakes";
+import { ticket, ticketPage } from "./ticket";
+import {
+  keepsakes,
+  drawKeepsake,
+  keepsakePage,
+  type Keepsake,
+} from "./keepsakes";
 import { corners, fit, photo, type Corners, type Look } from "./look";
 import { fonts, type Font } from "./fonts";
 
@@ -125,42 +130,31 @@ function collage(
     instant = layout === "Polaroid";
   const cols = row ? count : 2;
   const cell = instant ? 1010 : 850;
-  const width = cols * 1120 + 80;
   const body = cell * (row ? 1 : 2) + 80;
   const canvas = document.createElement("canvas");
   const decorated = template !== "Classic";
+  // Leave space at the sides for the template pattern.
+  const pad = decorated ? 40 : 0;
+  const width = cols * 1120 + 80 + 2 * pad;
   const ticketStyle = template === "Theater Ticket";
   const head = decorated ? (ticketStyle ? 480 : 340) : 0;
   const tail = decorated ? (ticketStyle ? 560 : 192) : 0;
   canvas.width = width;
   canvas.height = head + body + tail;
   const c = canvas.getContext("2d")!;
-  c.fillStyle =
-    template === "Classic"
-      ? options.border
-      : look({ ...options, template }).paper;
-  c.fillRect(0, 0, width, canvas.height);
-  if (decorated) {
-    const sample = document.createElement("canvas");
-    theme(sample, photos, 1, options);
-    const left = (width - 1200) / 2;
-    c.drawImage(sample, 0, 0, 1200, head, left, 0, 1200, head);
-    c.drawImage(
-      sample,
-      0,
-      sample.height - tail,
-      1200,
-      tail,
-      left,
-      head + body,
-      1200,
-      tail,
-    );
+  if (template === "Classic") {
+    c.fillStyle = options.border;
+    c.fillRect(0, 0, width, canvas.height);
+  } else {
+    const style = look({ ...options, template });
+    if (template === "Theater Ticket")
+      ticketPage(c, width, canvas.height, options.date, style);
+    else keepsakePage(c, width, canvas.height, options.date, template, style);
   }
   const radius = corners[options.corners ?? "Square"];
   for (let i = 0; i < count; i++) {
     const center = !row && count === 3 && i === 2;
-    const x = center ? width / 2 : 600 + (i % cols) * 1120;
+    const x = center ? width / 2 : pad + 600 + (i % cols) * 1120;
     const y = head + 40 + cell * (Math.floor(i / cols) + 0.5);
     c.save();
     c.translate(x, y);

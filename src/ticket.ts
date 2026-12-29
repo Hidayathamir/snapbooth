@@ -1,47 +1,39 @@
 import { fit, photo, type Look } from "./look";
 
-export function ticket(
-  canvas: HTMLCanvasElement,
-  photos: HTMLCanvasElement,
-  count: number,
+/** Draws everything except the photos, for a page of any size. */
+export function ticketPage(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
   date: Date,
-  { paper, ink, title, subtitle, radius }: Look,
+  { paper, ink, title, subtitle }: Look,
 ) {
-  canvas.width = 1200;
-  const footer = 480 + count * 762;
-  canvas.height = footer + 560;
-  const ctx = canvas.getContext("2d")!;
+  const side = (width - 1200) / 2;
+  ctx.save();
   ctx.fillStyle = paper;
-  ctx.fillRect(0, 0, 1200, canvas.height);
+  ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = ctx.strokeStyle = ink;
   ctx.lineWidth = 6;
-  ctx.strokeRect(38, 38, 1124, canvas.height - 76);
+  ctx.strokeRect(38, 38, width - 76, height - 76);
   ctx.lineWidth = 2;
-  ctx.strokeRect(54, 54, 1092, canvas.height - 108);
+  ctx.strokeRect(54, 54, width - 108, height - 108);
+  ctx.translate(side, 0);
   ctx.textAlign = "center";
   function print(text: string, y: number, font: string, x = 600) {
     ctx.font = font;
     ctx.fillText(text, x, y);
   }
-  print("✦", 142, "48px serif", 108);
-  print("✦", 142, "48px serif", 1092);
+  print("✦", 142, "48px serif", 108 - side);
+  print("✦", 142, "48px serif", 1092 + side);
   print("★  ★  ★", 142, "46px serif");
   fit(ctx, title, 600, 245, 88, "sans-serif", 1000, "bold");
   fit(ctx, subtitle, 600, 334, 60, "Lobster, cursive", 1000);
   print("LIVE  ·  LAUGH  ·  LOVE", 408, "bold 23px monospace");
-  for (let i = 0; i < count; i++) {
-    const y = 480 + i * 762;
-    photo(ctx, photos, i, 120, y, 960, 720, radius);
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.roundRect(120, y, 960, 720, radius);
-    ctx.stroke();
-  }
-  ctx.translate(0, footer);
+  ctx.translate(0, height - 560);
   ctx.setLineDash([12, 12]);
   ctx.beginPath();
-  ctx.moveTo(54, 16);
-  ctx.lineTo(1146, 16);
+  ctx.moveTo(54 - side, 16);
+  ctx.lineTo(1146 + side, 16);
   ctx.stroke();
   ctx.setLineDash([]);
   fit(ctx, title, 600, 118, 52, "sans-serif", 1000, "bold");
@@ -72,5 +64,28 @@ export function ticket(
     if (x > 938) break;
     ctx.fillRect(x, 379, width, 108);
     x += width + 6;
+  }
+  ctx.restore();
+}
+
+export function ticket(
+  canvas: HTMLCanvasElement,
+  photos: HTMLCanvasElement,
+  count: number,
+  date: Date,
+  look: Look,
+) {
+  canvas.width = 1200;
+  canvas.height = 1040 + count * 762;
+  const ctx = canvas.getContext("2d")!;
+  ticketPage(ctx, 1200, canvas.height, date, look);
+  ctx.strokeStyle = look.ink;
+  for (let i = 0; i < count; i++) {
+    const y = 480 + i * 762;
+    photo(ctx, photos, i, 120, y, 960, 720, look.radius);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(120, y, 960, 720, look.radius);
+    ctx.stroke();
   }
 }
