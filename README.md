@@ -37,7 +37,7 @@ For GitHub Pages, use the Pages static site workflow with `npm ci` and
 `npm run build` before upload. Set the artifact path to `dist`.
 No hosting or repository credentials are required for local use.
 
-Use Take all to fill the remaining empty slots with a three-second timer
+Use Take all to fill the remaining empty slots with a 3, 5 or 10 second timer
 per photo. Cancel keeps completed shots. Select a photo to drag, zoom,
 or open Photo background. Select Original to restore the background.
 Changes apply after capture. AI can miss hair, small faces, or dark clothing.

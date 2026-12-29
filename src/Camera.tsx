@@ -4,6 +4,7 @@ import { frame, type Shot } from "./session";
 import { remaining } from "./countdown";
 
 type Props = {
+  duration: number;
   rear: boolean;
   fallback: () => void;
   flip: () => void;
@@ -15,6 +16,7 @@ type Props = {
   emptyCount: number;
 };
 export default function Camera({
+  duration,
   rear,
   fallback,
   flip,
@@ -75,9 +77,9 @@ export default function Camera({
   function capture(total = 1) {
     let start = performance.now();
     lock(true);
-    setSeconds(3);
+    setSeconds(duration);
     timer.current = window.setInterval(() => {
-      const left = remaining(performance.now() - start);
+      const left = remaining(performance.now() - start, duration);
       setSeconds(left);
       if (!left) {
         try {
@@ -85,7 +87,7 @@ export default function Camera({
           if (--total === 0) cancel();
           else {
             start = performance.now();
-            setSeconds(3);
+            setSeconds(duration);
           }
         } catch {
           cancel();

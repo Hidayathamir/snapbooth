@@ -53,6 +53,7 @@ function Booth({ reset }: { reset: () => void }) {
   const [exporting, setExporting] = useState(false);
   const [active, select] = useState(0);
   const [camera, open] = useState(false);
+  const [duration, setDuration] = useState(3);
   const [rear, setRear] = useState(false);
   const fallback = useCallback(() => {
     setRear(false);
@@ -238,15 +239,28 @@ function Booth({ reset }: { reset: () => void }) {
                     Retake photo
                   </button>
                 ) : (
-                  <span className="flex items-center gap-2 text-sm">
+                  <label className="flex items-center gap-2 text-sm">
                     <Timer size={17} />
-                    3s timer
-                  </span>
+                    <select
+                      aria-label="Camera timer"
+                      className="h-11 rounded-full border border-current/40 px-2 bg-[#481312]"
+                      disabled={busy}
+                      value={duration}
+                      onChange={(e) => setDuration(Number(e.target.value))}
+                    >
+                      {[3, 5, 10].map((n) => (
+                        <option value={n} key={n}>
+                          {n}s timer
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 )}
               </div>
               <div className="finder">
                 {camera ? (
                   <Camera
+                    duration={duration}
                     key={rear ? "back" : "front"}
                     rear={rear}
                     fallback={fallback}

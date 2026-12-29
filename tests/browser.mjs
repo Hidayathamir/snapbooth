@@ -27,6 +27,18 @@ try {
     await page.getByRole("alert").waitFor();
     await page.context().grantPermissions(["camera"]);
     await click("Start camera");
+    const timer = page.getByLabel("Camera timer");
+    for (const duration of ["5", "10"]) {
+      await timer.selectOption(duration);
+      await click("Take all (4)");
+      await page
+        .locator(".finder strong")
+        .filter({ hasText: duration })
+        .waitFor();
+      assert(await timer.isDisabled());
+      await click("Cancel");
+    }
+    await timer.selectOption("3");
     await click("Take photo");
     await click("Cancel");
     await click("Take photo");
