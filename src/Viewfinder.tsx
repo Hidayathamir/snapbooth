@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Maximize, Minimize } from "lucide-react";
+import { isApp } from "./files";
 
 export default function Viewfinder({
   camera,
@@ -57,6 +58,8 @@ export default function Viewfinder({
   function toggle() {
     if (expanded) return exit();
     expand(true);
+    // Capacitor closes native full screen at once. The app fills its window instead.
+    if (isApp) return;
     if (document.fullscreenEnabled && panel.current?.requestFullscreen)
       void panel.current.requestFullscreen().catch(() => {
         /* Keep the window-sized view. */

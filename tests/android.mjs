@@ -81,6 +81,11 @@ try {
     );
   await live();
   assert.equal(await facing(), "user");
+  await click("Full screen");
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(await page.locator(".viewfinder.expanded").count(), 1);
+  await click("Exit full screen");
+  await page.locator(".viewfinder:not(.expanded)").waitFor();
   await click("Take photo");
   await page.locator(".paper canvas").first().waitFor();
   await click("Use back");
@@ -103,6 +108,12 @@ try {
     `Blank photos: ${colours}`,
   );
   console.log("Android: front and back camera capture verified");
+
+  // The emulator scene has no person. This message proves the model ran offline.
+  await page.locator("summary", { hasText: "Photo background" }).dispatchEvent("click");
+  await click("Blur");
+  await page.getByText(/No person found/).waitFor({ timeout: 60000 });
+  console.log("Android: full screen and offline background model verified");
 
   await click("Customize");
   const exported = async (button, folder, pattern, magic) => {
