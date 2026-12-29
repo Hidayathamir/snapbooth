@@ -321,6 +321,19 @@ try {
       await page.waitForTimeout(100);
       assert.equal(await image(), original);
     }
+    const plain = await image();
+    await changes(() =>
+      page.getByLabel("Template background color").fill("#102030"),
+    );
+    await changes(() => page.getByLabel("Template text color").fill("#f0e0d0"));
+    await click("Reset colors");
+    await page.waitForTimeout(100);
+    assert.equal(await image(), plain);
+    await page.getByLabel("Template background color").fill("#102030");
+    await click("Birthday");
+    await click("Love Letter");
+    await page.waitForTimeout(100);
+    assert.equal(await image(), plain);
     await page.getByLabel("Title", { exact: true }).fill("Our own title");
     await page.getByLabel("Caption").fill("Family day");
     await click("Undo");

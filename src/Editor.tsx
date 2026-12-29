@@ -127,7 +127,11 @@ export default function Editor({
               key={name}
               disabled={saving}
               aria-pressed={template === name}
-              onClick={() => update({ template: name })}
+              onClick={() => {
+                // Each template starts with its own colors.
+                if (template !== name)
+                  update({ template: name, paper: undefined, ink: undefined });
+              }}
             >
               <img alt="" src={thumbs[i]} width="36" height="64" />
               {name}
@@ -155,6 +159,43 @@ export default function Editor({
               disabled={saving}
               onChange={(e) => update({ subtitle: e.target.value }, "subtitle")}
             />
+          </>
+        )}
+        {template !== "Classic" && (
+          <>
+            <h2>Template colors</h2>
+            <div className="flex flex-wrap items-center gap-3 justify-center md:justify-start">
+              {(
+                [
+                  ["Background", "paper"],
+                  ["Text", "ink"],
+                ] as const
+              ).map(([label, key]) => (
+                <label
+                  key={key}
+                  className="inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <input
+                    type="color"
+                    aria-label={`Template ${label.toLowerCase()} color`}
+                    className="size-11 cursor-pointer"
+                    disabled={saving}
+                    value={options[key] ?? defaults(template)[key]}
+                    onChange={(e) => update({ [key]: e.target.value }, key)}
+                  />
+                  {label}
+                </label>
+              ))}
+              {(options.paper || options.ink) && (
+                <button
+                  className="secondary"
+                  disabled={saving}
+                  onClick={() => update({ paper: undefined, ink: undefined })}
+                >
+                  Reset colors
+                </button>
+              )}
+            </div>
           </>
         )}
         <h2>Filter</h2>

@@ -28,8 +28,13 @@ export type Options = {
   // Older drafts do not have these. A missing value means the template default.
   title?: string;
   subtitle?: string;
+  paper?: string;
+  ink?: string;
 };
-type Themed = Pick<Options, "template" | "date" | "title" | "subtitle">;
+type Themed = Pick<
+  Options,
+  "template" | "date" | "title" | "subtitle" | "paper" | "ink"
+>;
 
 export function defaults(template: Exclude<Template, "Classic">): Look {
   const [paper, ink, title, subtitle] =
@@ -42,7 +47,8 @@ export function defaults(template: Exclude<Template, "Classic">): Look {
 function look(options: Themed & { template: Exclude<Template, "Classic"> }) {
   const base = defaults(options.template);
   return {
-    ...base,
+    paper: options.paper ?? base.paper,
+    ink: options.ink ?? base.ink,
     title: options.title?.trim() || base.title,
     subtitle: options.subtitle?.trim() || base.subtitle,
   };
