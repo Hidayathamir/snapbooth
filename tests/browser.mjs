@@ -20,8 +20,24 @@ try {
     });
     page.on("pageerror", (e) => unexpected.push(e.message));
     await page.goto("http://localhost:4173");
-    const click = (name) =>
-      page.getByRole("button", { name, exact: true }).click();
+    // Opens the Customize tab that contains the control.
+    const reveal = async (control) => {
+      const tab = await control
+        .first()
+        .evaluate((e) =>
+          e.closest("[role=tabpanel][hidden]")?.getAttribute("aria-labelledby"),
+        );
+      if (tab) await page.locator(`#${tab}`).click();
+      return control;
+    };
+    const click = async (name) => {
+      const options = { name, exact: true };
+      await reveal(
+        page.getByRole("button", { ...options, includeHidden: true }),
+      );
+      await page.getByRole("button", options).click();
+    };
+    const field = (name) => reveal(page.getByLabel(name, { exact: true }));
     await page.context().grantPermissions([]);
     await click("Start camera");
     await page.getByRole("alert").waitFor();
@@ -298,6 +314,20 @@ try {
           ),
         );
       }
+      // Tabs also work with the arrow keys.
+      await page.locator("#tab-Template").press("ArrowLeft");
+      assert.equal(
+        await page.locator("[role=tabpanel]:visible").getAttribute("id"),
+        "panel-Export",
+      );
+      for (const name of ["Text", "Photo", "Stickers", "Export"]) {
+        await page.locator(`#tab-${name}`).click();
+        assert.equal(await page.locator("[role=tabpanel]:visible").count(), 1);
+        if (count === 3)
+          await page.screenshot({
+            path: `/tmp/opencode/tab-${width}-${name}.png`,
+          });
+      }
       await click("Classic");
       const names = () =>
         page.locator(".template-grid button").allTextContents();
@@ -319,7 +349,7 @@ try {
         );
       }
       await click("Strip");
-      await page.getByLabel("Caption", { exact: true }).fill("Our day");
+      await (await field("Caption")).fill("Our day");
       await click("Add Hearts");
       const gifEvent = page.waitForEvent("download");
       await click("Download GIF");
@@ -328,8 +358,10 @@ try {
       assert.equal(gifData.readUInt16LE(6), 600);
       assert.equal(gifData.readUInt16LE(8), 545);
       assert.equal(gifData.toString("hex").split("21f904").length - 1, count);
+      // Another tab deselects the sticker, and a tap selects it again.
+      await click("Move Hearts 1");
       await click("Remove sticker");
-      await page.getByLabel("Caption", { exact: true }).fill("");
+      await (await field("Caption")).fill("");
       assert.deepEqual(await pixel(100), [255, 0, 0, 255]);
       await page.evaluate(() => {
         const c = document.querySelector("canvas");
@@ -391,7 +423,9 @@ try {
         await page.getByText(/File sharing is unavailable/).count(),
         0,
       );
-      await page.getByText("Print layout", { exact: true }).click();
+      await (
+        await reveal(page.getByText("Print layout", { exact: true }))
+      ).click();
       await page
         .getByLabel("Paper size")
         .selectOption(count === 3 ? "A4" : "4 × 6 in (4R)");
@@ -424,28 +458,30 @@ try {
     };
     for (const name of ["Title", "Subtitle"]) {
       const original = await image();
-      await changes(() =>
-        page.getByLabel(name, { exact: true }).fill("Hidayat & family, 2026"),
+      await changes(async () =>
+        (await field(name)).fill("Hidayat & family, 2026"),
       );
-      await page.getByLabel(name, { exact: true }).fill("");
+      await (await field(name)).fill("");
       await page.waitForTimeout(100);
       assert.equal(await image(), original);
     }
     const plain = await image();
-    await changes(() =>
-      page.getByLabel("Template background color").fill("#102030"),
+    await changes(async () =>
+      (await field("Template background color")).fill("#102030"),
     );
-    await changes(() => page.getByLabel("Template text color").fill("#f0e0d0"));
+    await changes(async () =>
+      (await field("Template text color")).fill("#f0e0d0"),
+    );
     await click("Reset colors");
     await page.waitForTimeout(100);
     assert.equal(await image(), plain);
-    await page.getByLabel("Template background color").fill("#102030");
+    await (await field("Template background color")).fill("#102030");
     await click("Birthday");
     await click("Love Letter");
     await page.waitForTimeout(100);
     assert.equal(await image(), plain);
-    await page.getByLabel("Title", { exact: true }).fill("Our own title");
-    await page.getByLabel("Caption", { exact: true }).fill("Family day");
+    await (await field("Title")).fill("Our own title");
+    await (await field("Caption")).fill("Family day");
     await click("Undo");
     assert.equal(
       await page.getByLabel("Caption", { exact: true }).inputValue(),
@@ -458,10 +494,12 @@ try {
     );
     for (const font of ["Handwriting", "Elegant", "Comic", "Modern"])
       await changes(() => click(font));
-    await changes(() =>
-      page.getByLabel("Caption background color").fill("#203040"),
+    await changes(async () =>
+      (await field("Caption background color")).fill("#203040"),
     );
-    await changes(() => page.getByLabel("Caption text color").fill("#fff0aa"));
+    await changes(async () =>
+      (await field("Caption text color")).fill("#fff0aa"),
+    );
     for (const name of ["Cool", "Vintage", "Soft", "Film"])
       await changes(() => click(name));
     await click("Original");
@@ -491,8 +529,8 @@ try {
     assert(Math.abs(to.x + to.width / 2 - middle[0]) < 3);
     assert(Math.abs(to.y + to.height / 2 - middle[1]) < 3);
     await changes(() => handle.press("ArrowLeft"));
-    await changes(() => page.getByLabel("Sticker size").fill("2"));
-    await changes(() => page.getByLabel("Sticker rotation").fill("90"));
+    await changes(async () => (await field("Sticker size")).fill("2"));
+    await changes(async () => (await field("Sticker rotation")).fill("90"));
     // Rotation, size, and the whole move are one undo step each.
     for (let i = 0; i < 3; i++) await click("Undo");
     const undone = await handle.boundingBox();
@@ -551,7 +589,7 @@ try {
     await click("Drafts (1)");
     await click("Rename Our own title");
     await told("Renamed to “Family album”.");
-    await page.getByLabel("Title", { exact: true }).fill("Second");
+    await (await field("Title")).fill("Second");
     await click("Save as new");
     await told("Saved “Second”.");
     assert.equal(await page.locator(".drafts li").count(), 2);

@@ -91,6 +91,7 @@ button {
   font-weight: 700;
   transition:
     background 0.16s,
+    color 0.16s,
     transform 0.16s;
 }
 button svg {
@@ -740,4 +741,30 @@ button.clip-control[aria-pressed="true"]:enabled {
   border: 1px solid #ffcc80;
   border-radius: 16px;
   background: #2b0b0c80;
+}
+/* The tabs stay in place when a panel has another height. */
+.editor > div {
+  align-self: start;
+}
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: 2px;
+  margin: 10px 0 4px;
+  padding: 3px;
+  border: 1px solid #ffe8c34d;
+  border-radius: 26px;
+}
+.editor .tabs button {
+  margin: 0;
+  padding: 0 6px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.tabs button[aria-selected="true"] {
+  background: #ffe8c3;
+  color: #47120f;
+}
+.tabs button[aria-selected="true"]:hover {
+  background: white;
 }

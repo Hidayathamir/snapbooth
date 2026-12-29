@@ -41,7 +41,12 @@ try {
   // Playwright can report a zero-size WebView, so send the click to the element.
   const click = (name) =>
     page
-      .getByRole("button", { name, exact: true, disabled: false })
+      .getByRole("button", {
+        name,
+        exact: true,
+        disabled: false,
+        includeHidden: true,
+      })
       .dispatchEvent("click");
   const shell = async (command) => (await emulator.shell(command)).toString();
   // Start from a fresh page and a fresh permission so the system prompt appears.
@@ -129,6 +134,7 @@ try {
   console.log("Android: full screen and offline background model verified");
 
   await click("Customize");
+  await page.locator("#tab-Export").dispatchEvent("click");
   const exported = async (button, folder, pattern, magic) => {
     await click(button);
     await page
@@ -193,6 +199,7 @@ try {
   console.log("Android: sticker moved by touch");
 
   assert.equal(await page.locator(".sticker").count(), 1);
+  await page.locator("#tab-Export").dispatchEvent("click");
   const began = Date.now();
   await click("Download video");
   await page
@@ -276,6 +283,7 @@ try {
 
   // The system closes the app, and the last session comes back.
   await click("Customize");
+  await page.locator("#tab-Text").dispatchEvent("click");
   await page.getByLabel("Caption", { exact: true }).fill("Auto-saved");
   const pixels = () =>
     page
