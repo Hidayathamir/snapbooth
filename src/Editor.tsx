@@ -3,7 +3,7 @@ import { ArrowLeft, Download, Share2 } from "lucide-react";
 import PrintPanel from "./PrintPanel";
 import StickerLayer from "./StickerLayer";
 import { saveFile, shareFile } from "./files";
-import { type Border } from "./strip";
+import { filters, type Border } from "./strip";
 import {
   captionColors,
   captionHeight,
@@ -298,7 +298,7 @@ export default function Editor({
           </button>
         ))}
         <h2>Filter</h2>
-        {(["Original", "Monochrome", "Warm"] as const).map((name) => (
+        {filters.map((name) => (
           <button
             key={name}
             disabled={saving}

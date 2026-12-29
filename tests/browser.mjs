@@ -364,6 +364,9 @@ try {
       page.getByLabel("Caption background color").fill("#203040"),
     );
     await changes(() => page.getByLabel("Caption text color").fill("#fff0aa"));
+    for (const name of ["Cool", "Vintage", "Soft", "Film"])
+      await changes(() => click(name));
+    await click("Original");
     for (const name of ["Rounded", "Extra round"])
       await changes(() => click(name));
     for (const layout of ["Grid", "Polaroid", "Horizontal"]) {

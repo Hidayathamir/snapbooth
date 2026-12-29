@@ -1,17 +1,49 @@
-export type Filter = "Original" | "Monochrome" | "Warm";
+export const filters = [
+  "Original",
+  "Monochrome",
+  "Warm",
+  "Cool",
+  "Vintage",
+  "Soft",
+  "Film",
+] as const;
+export type Filter = (typeof filters)[number];
 export type Border = `#${string}`;
 export const height = (count: number) => 120 + 810 * count + 40 * (count - 1);
 
+/** Changes RGBA pixels in place. The array limits each value to 0-255. */
 export function tint(d: Uint8ClampedArray, filter: Filter) {
+  if (filter === "Original") return;
   for (let i = 0; i < d.length; i += 4) {
+    const r = d[i],
+      g = d[i + 1],
+      b = d[i + 2];
+    const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     if (filter === "Warm") {
-      d[i] += 15;
-      d[i + 2] -= 10;
-    } else
-      d[i] =
-        d[i + 1] =
-        d[i + 2] =
-          0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      d[i] = r + 15;
+      d[i + 2] = b - 10;
+    } else if (filter === "Cool") {
+      d[i] = r - 12;
+      d[i + 2] = b + 16;
+    } else if (filter === "Vintage") {
+      // Half sepia, with faded dark areas.
+      d[i] = 28 + 0.86 * (0.5 * r + 0.5 * light * 1.12);
+      d[i + 1] = 22 + 0.84 * (0.5 * g + 0.5 * light * 0.96);
+      d[i + 2] = 20 + 0.74 * (0.5 * b + 0.5 * light * 0.76);
+    } else if (filter === "Soft") {
+      // Lighter, with less contrast and color.
+      d[i] = 40 + 0.86 * (0.85 * r + 0.15 * light);
+      d[i + 1] = 36 + 0.86 * (0.85 * g + 0.15 * light);
+      d[i + 2] = 37 + 0.86 * (0.85 * b + 0.15 * light);
+    } else if (filter === "Film") {
+      // More contrast, green-blue shadows, and a fixed grain pattern.
+      const noise = Math.sin((i / 4) * 12.9898) * 43758.5453;
+      const grain = (noise - Math.floor(noise) - 0.5) * 22;
+      const shadow = 1 - light / 255;
+      d[i] = 128 + (r - 128) * 1.14 + grain - 6 * shadow;
+      d[i + 1] = 128 + (g - 128) * 1.1 + grain + 6 * shadow;
+      d[i + 2] = 128 + (b - 128) * 1.02 + grain + 10 * shadow;
+    } else d[i] = d[i + 1] = d[i + 2] = light;
   }
 }
 
