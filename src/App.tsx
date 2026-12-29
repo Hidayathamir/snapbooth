@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { frame, replace, type Shot } from "./session";
 import Camera from "./Camera";
+import Editor from "./Editor";
 
 function Photo({ shot }: { shot: HTMLCanvasElement }) {
   return (
@@ -48,7 +49,8 @@ function Booth({ reset }: { reset: () => void }) {
   const [error, report] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const shots = slots.slice(0, count);
-  const filled = shots.filter(Boolean).length;
+  const [editing, edit] = useState(false);
+  const photos = shots.filter((s): s is HTMLCanvasElement => !!s);
   const fail = useCallback(() => {
     open(false);
     lock(false);
@@ -78,6 +80,7 @@ function Booth({ reset }: { reset: () => void }) {
       lock(false);
     }
   }
+  if (editing) return <Editor shots={photos} onBack={() => edit(false)} />;
   return (
     <section className="booth">
       <div className="min-w-0">
@@ -185,7 +188,14 @@ function Booth({ reset }: { reset: () => void }) {
             </button>
           ))}
         </div>
-        <button className="primary w-full" disabled={filled < count || busy}>
+        <button
+          className="primary w-full"
+          disabled={photos.length < count || busy}
+          onClick={() => {
+            open(false);
+            edit(true);
+          }}
+        >
           Customize <ArrowRight />
         </button>
       </aside>

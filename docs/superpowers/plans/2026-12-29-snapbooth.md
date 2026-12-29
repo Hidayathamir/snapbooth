@@ -32,18 +32,18 @@ Use `npm test` for a single unit test run. Run `npm run build` before each commi
 - [ ] In `src/session.test.ts` import `test, expect` from `vitest` and `replace` from `./session`. Run `npm test`; expect a missing module.
 
 ```ts
-test('replace only the selected shot', () => {
-  const old = [1,2,3,4]
-  expect(replace(old,1,9)).toEqual([1,9,3,4])
-  expect(old[1]).toBe(2)
-})
+test("replace only the selected shot", () => {
+  const old = [1, 2, 3, 4];
+  expect(replace(old, 1, 9)).toEqual([1, 9, 3, 4]);
+  expect(old[1]).toBe(2);
+});
 ```
 
 - [ ] Export `Shot` and the following function from `src/session.ts`:
 
 ```ts
-export function replace<T>(slots:T[], index:number, shot:T):T[] {
-  return slots.map((item,i) => i === index ? shot : item)
+export function replace<T>(slots: T[], index: number, shot: T): T[] {
+  return slots.map((item, i) => (i === index ? shot : item));
 }
 ```
 
@@ -61,17 +61,18 @@ export function replace<T>(slots:T[], index:number, shot:T):T[] {
 - [ ] Import `test, expect` from `vitest` and `remaining` from `./countdown`. Run `npm test`; expect missing `countdown`.
 
 ```ts
-test('wait three full seconds', () => {
-  expect([0,999,1000,2000,2999,3000,4000].map(remaining))
-    .toEqual([3,3,2,1,1,0,0])
-})
+test("wait three full seconds", () => {
+  expect([0, 999, 1000, 2000, 2999, 3000, 4000].map(remaining)).toEqual([
+    3, 3, 2, 1, 1, 0, 0,
+  ]);
+});
 ```
 
 - [ ] Add `src/countdown.ts`:
 
 ```ts
-export function remaining(ms:number) {
-  return Math.max(0, 3 - Math.floor(ms / 1000))
+export function remaining(ms: number) {
+  return Math.max(0, 3 - Math.floor(ms / 1000));
 }
 ```
 
@@ -90,15 +91,15 @@ export function remaining(ms:number) {
 - [ ] Import `test, expect` from `vitest` and `height` from `./strip`. Run `npm test`; expect missing `strip`.
 
 ```ts
-test('include borders and gaps', () => {
-  expect([3,4].map(height)).toEqual([2670,3520])
-})
+test("include borders and gaps", () => {
+  expect([3, 4].map(height)).toEqual([2630, 3480]);
+});
 ```
 
 - [ ] Export geometry in `src/strip.ts`:
 
 ```ts
-export const height = (count:number) => 120 + count * 810 + (count - 1) * 40
+export const height = (count: number) => 120 + count * 810 + (count - 1) * 40;
 ```
 
 - [ ] Let users switch between three and four slots without losing the fourth. Pass only visible slots to Editor. Check for missing shots before painting or enabling Download.

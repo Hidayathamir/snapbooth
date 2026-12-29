@@ -233,7 +233,60 @@ footer {
   color: #d9bfa0;
   gap: 7px;
 }
+.editor {
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+}
+.editor canvas {
+  max-height: 65vh;
+  max-width: 100%;
+  margin: auto;
+  box-shadow: 0 8px 30px #18050488;
+}
+.editor h2 {
+  margin: 16px 0 6px;
+}
+.editor button[aria-pressed] {
+  display: inline-flex;
+  margin: 4px;
+  border: 1px solid #ffe8c369;
+}
+.editor button[aria-pressed="true"] {
+  background: #ffe8c3;
+  color: #47120f;
+}
+@media (min-width: 761px) and (max-height: 850px) {
+  main {
+    max-width: clamp(720px, 103vh, 880px);
+    padding: 14px 0;
+  }
+  h1 {
+    font-size: 58px;
+  }
+  header {
+    margin-bottom: 12px;
+  }
+  .booth {
+    padding: 10px 0 18px;
+    gap: 28px;
+  }
+  .row {
+    margin-bottom: 8px;
+  }
+  footer {
+    margin-top: 14px;
+  }
+}
 @media (max-width: 760px) {
+  .editor canvas {
+    max-height: 42vh;
+  }
+  .editor > div {
+    text-align: center;
+  }
+  .editor button {
+    margin-inline: auto;
+  }
   .booth {
     grid-template-columns: 1fr;
     gap: 16px;
