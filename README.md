@@ -39,7 +39,10 @@ No hosting or repository credentials are required for local use.
 
 Use Take all to fill the remaining empty slots with a 3, 5 or 10 second timer
 per photo. Cancel keeps completed shots. Select a photo to drag, zoom,
-or open Photo background. Select Original to restore the background.
+or change its background. For low-light selfies, switch Flash on in the
+front camera preview. It shows a white screen for about half a second
+before each shot. It does not change device brightness or use the rear LED.
+Select Original to restore the background.
 Changes apply after capture. AI can miss hair, small faces, or dark clothing.
 
 The optional local model comes from [MediaPipe Selfie Segmenter](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite).

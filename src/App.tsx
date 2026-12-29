@@ -340,7 +340,7 @@ function Booth({ reset }: { reset: () => void }) {
                   </>
                 )}
                 {!current && (
-                  <span className="hud">
+                  <span className={camera ? "hud live-hud" : "hud"}>
                     SHOT {active + 1} / {count}
                   </span>
                 )}

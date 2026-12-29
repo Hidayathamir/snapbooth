@@ -30,6 +30,8 @@ export default function Camera({
   const video = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [flash, setFlash] = useState(false);
+  const [lit, setLit] = useState(false);
   const timer = useRef(0);
   const save = useRef(onShot);
   useEffect(() => {
@@ -70,6 +72,7 @@ export default function Camera({
     };
   }, [onError, rear, fallback]);
   function cancel() {
+    setLit(false);
     clearInterval(timer.current);
     lock(false);
     setSeconds(0);
@@ -79,7 +82,9 @@ export default function Camera({
     lock(true);
     setSeconds(duration);
     timer.current = window.setInterval(() => {
-      const left = remaining(performance.now() - start, duration);
+      const elapsed = performance.now() - start;
+      const left = remaining(elapsed, duration);
+      if (flash) setLit(left > 0 && elapsed >= duration * 1000 - 550);
       setSeconds(left);
       if (!left) {
         try {
@@ -113,6 +118,18 @@ export default function Camera({
         {rear ? "Use front" : "Use back"}
       </button>
       {!ready && <span>Waiting for camera…</span>}
+      {!rear && !seconds && (
+        <button
+          aria-label="Screen flash"
+          aria-pressed={flash}
+          className="secondary absolute left-4 top-4 text-sm"
+          disabled={!ready}
+          onClick={() => setFlash(!flash)}
+        >
+          Flash: {flash ? "On" : "Off"}
+        </button>
+      )}
+      {lit && <div aria-hidden="true" className="screen-flash" />}
       {seconds > 0 && (
         <strong
           className="relative text-7xl drop-shadow-lg"

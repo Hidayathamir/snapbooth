@@ -39,10 +39,15 @@ try {
       await click("Cancel");
     }
     await timer.selectOption("3");
+    const flash = page.getByRole("button", { name: "Screen flash" });
+    assert.equal(await flash.getAttribute("aria-pressed"), "false");
+    await flash.click();
     await click("Take photo");
     await click("Cancel");
     await click("Take photo");
+    await page.locator(".screen-flash").waitFor();
     await page.locator(".paper canvas").waitFor();
+    assert.equal(await page.locator(".screen-flash").count(), 0);
     if (width === 375) {
       await click("Take all (3)");
       await page.locator(".paper canvas").nth(1).waitFor();

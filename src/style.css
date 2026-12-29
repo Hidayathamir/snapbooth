@@ -513,3 +513,18 @@ footer {
   max-height: 30vh;
   max-width: 100%;
 }
+.screen-flash {
+  position: fixed;
+  inset: 0;
+  background: white;
+  z-index: 100;
+  pointer-events: none;
+}
+.finder:has(.screen-flash) .camera-controls {
+  z-index: 101;
+}
+.hud.live-hud {
+  top: 68px;
+  left: 18px;
+  pointer-events: none;
+}
