@@ -8,6 +8,9 @@ on Linux. For Android Studio, run `npm run android:sync` and open `android/`.
 The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`.
 It bundles the local `dist` folder, including the background model. It does
 not connect to the Wi-Fi preview server. Browser and app drafts are separate.
+The camera works offline after you allow camera access. Test on an emulator
+with `-gpu host`, open the app, then run `node tests/android.mjs`. Software
+rendering crashed emulator 36.4.9 during live video.
 Rebuild after changing web code. Keep the same signing key for updates.
 
 ## Browser
