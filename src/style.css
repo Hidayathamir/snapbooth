@@ -528,3 +528,69 @@ footer {
   left: 18px;
   pointer-events: none;
 }
+.viewfinder {
+  position: relative;
+}
+.expand-control {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 44px;
+  padding: 0;
+  border: 1px solid #ffe8c380;
+  z-index: 1;
+}
+.viewfinder:has(.expand-control) > .row {
+  padding-right: 52px;
+}
+body:has(.viewfinder.expanded) {
+  overflow: hidden;
+}
+.viewfinder.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: #18090b;
+  color: #ffe8c3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.viewfinder.expanded > .row {
+  width: 100%;
+  position: absolute;
+  top: env(safe-area-inset-top);
+  left: 0;
+  padding: 0 60px 0 14px;
+  height: 54px;
+  z-index: 2;
+  background: #18090be6;
+}
+.expanded .expand-control {
+  top: calc(4px + env(safe-area-inset-top));
+  right: 8px;
+  z-index: 3;
+}
+.expanded .finder {
+  margin-top: 54px;
+  width: min(
+    100%,
+    calc(
+      (100dvh - 54px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) *
+        4 / 3
+    )
+  );
+  flex: none;
+  border-radius: 0;
+}
+@media (max-width: 390px) {
+  .viewfinder h2 {
+    font-size: 18px;
+  }
+  .viewfinder select {
+    max-width: 94px;
+  }
+}

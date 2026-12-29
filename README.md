@@ -3,6 +3,12 @@
 Run `npm ci` and `npm run dev`. Open the local URL and allow camera
 access, or select multiple photos at once. The first replaces the selected
 slot. The rest fill empty slots in order. Use HTTPS outside localhost.
+
+Tap the expand icon beside the timer to enter full screen. Rotate your
+phone sideways for a larger preview. The camera keeps the 4:3 crop.
+Use the same button or Escape to return. Closing the camera or completing
+the strip also exits full screen. Browsers without native full screen
+use the available window.
 Choose three or four slots. Select a thumbnail to replace it. Select
 Customize to change the filter and frame, then download the PNG.
 Back to photos keeps the styling. Undo and Redo cover recent photo and

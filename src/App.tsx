@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { crop, frame, neutral, replace, type Shot } from "./session";
 import Camera from "./Camera";
+import Viewfinder from "./Viewfinder";
 import Editor from "./Editor";
 import BackgroundPicker from "./BackgroundPicker";
 import { useHistory } from "./history";
@@ -225,126 +226,128 @@ function Booth({ reset }: { reset: () => void }) {
         ) : (
           <section className="booth">
             <div className="min-w-0">
-              <div className="row">
-                <h2>Photo booth</h2>
-                {current && !camera ? (
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      report("");
-                      open(true);
-                    }}
-                  >
-                    <Lens />
-                    Retake photo
-                  </button>
-                ) : (
-                  <label className="flex items-center gap-2 text-sm">
-                    <Timer size={17} />
-                    <select
-                      aria-label="Camera timer"
-                      className="h-11 rounded-full border border-current/40 px-2 bg-[#481312]"
-                      disabled={busy}
-                      value={duration}
-                      onChange={(e) => setDuration(Number(e.target.value))}
-                    >
-                      {[3, 5, 10].map((n) => (
-                        <option value={n} key={n}>
-                          {n}s timer
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-              </div>
-              <div className="finder">
-                {camera ? (
-                  <Camera
-                    duration={duration}
-                    key={rear ? "back" : "front"}
-                    rear={rear}
-                    fallback={fallback}
-                    flip={() => {
-                      report("");
-                      setRear(!rear);
-                    }}
-                    onShot={save}
-                    emptyCount={count - photos.length}
-                    onClose={() => open(false)}
-                    onError={fail}
-                    lock={lock}
-                    retake={!!shots[active]}
-                  />
-                ) : current ? (
-                  <div
-                    className="absolute inset-0 touch-none cursor-grab active:cursor-grabbing focus-visible:outline-4 -outline-offset-4"
-                    tabIndex={0}
-                    aria-label="Drag photo or use arrow keys to move it"
-                    onPointerDown={(e) => {
-                      if (!e.isPrimary || busy) return;
-                      e.currentTarget.setPointerCapture(e.pointerId);
-                      drag.current = {
-                        id: e.pointerId,
-                        x: e.clientX,
-                        y: e.clientY,
-                      };
-                    }}
-                    onLostPointerCapture={() => {
-                      drag.current = null;
-                    }}
-                    onPointerMove={(e) => {
-                      const start = drag.current;
-                      if (!start || start.id !== e.pointerId) return;
-                      const scale = 1080 / e.currentTarget.clientWidth;
-                      adjust(
-                        current.zoom,
-                        current.x + (e.clientX - start.x) * scale,
-                        current.y + (e.clientY - start.y) * scale,
-                      );
-                      start.x = e.clientX;
-                      start.y = e.clientY;
-                    }}
-                    onKeyDown={(e) => {
-                      const dx =
-                        Number(e.key === "ArrowRight") -
-                        Number(e.key === "ArrowLeft");
-                      const dy =
-                        Number(e.key === "ArrowDown") -
-                        Number(e.key === "ArrowUp");
-                      if (dx || dy) {
-                        e.preventDefault();
-                        adjust(
-                          current.zoom,
-                          current.x + dx * 30,
-                          current.y + dy * 30,
-                        );
-                      }
-                    }}
-                  >
-                    <Photo shot={current.image} />
-                  </div>
-                ) : (
-                  <>
-                    <img className="art" src="./camera.svg" alt="" />
+              <Viewfinder camera={camera} available={camera || !current}>
+                <div className="row">
+                  <h2>Photo booth</h2>
+                  {current && !camera ? (
                     <button
                       disabled={busy}
-                      className="primary relative"
                       onClick={() => {
                         report("");
                         open(true);
                       }}
                     >
                       <Lens />
-                      Start camera
+                      Retake photo
                     </button>
-                  </>
-                )}
-                {!current && (
-                  <span className={camera ? "hud live-hud" : "hud"}>
-                    SHOT {active + 1} / {count}
-                  </span>
-                )}
-              </div>
+                  ) : (
+                    <label className="flex items-center gap-2 text-sm">
+                      <Timer size={17} />
+                      <select
+                        aria-label="Camera timer"
+                        className="h-11 rounded-full border border-current/40 px-2 bg-[#481312]"
+                        disabled={busy}
+                        value={duration}
+                        onChange={(e) => setDuration(Number(e.target.value))}
+                      >
+                        {[3, 5, 10].map((n) => (
+                          <option value={n} key={n}>
+                            {n}s timer
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+                <div className="finder">
+                  {camera ? (
+                    <Camera
+                      duration={duration}
+                      key={rear ? "back" : "front"}
+                      rear={rear}
+                      fallback={fallback}
+                      flip={() => {
+                        report("");
+                        setRear(!rear);
+                      }}
+                      onShot={save}
+                      emptyCount={count - photos.length}
+                      onClose={() => open(false)}
+                      onError={fail}
+                      lock={lock}
+                      retake={!!shots[active]}
+                    />
+                  ) : current ? (
+                    <div
+                      className="absolute inset-0 touch-none cursor-grab active:cursor-grabbing focus-visible:outline-4 -outline-offset-4"
+                      tabIndex={0}
+                      aria-label="Drag photo or use arrow keys to move it"
+                      onPointerDown={(e) => {
+                        if (!e.isPrimary || busy) return;
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        drag.current = {
+                          id: e.pointerId,
+                          x: e.clientX,
+                          y: e.clientY,
+                        };
+                      }}
+                      onLostPointerCapture={() => {
+                        drag.current = null;
+                      }}
+                      onPointerMove={(e) => {
+                        const start = drag.current;
+                        if (!start || start.id !== e.pointerId) return;
+                        const scale = 1080 / e.currentTarget.clientWidth;
+                        adjust(
+                          current.zoom,
+                          current.x + (e.clientX - start.x) * scale,
+                          current.y + (e.clientY - start.y) * scale,
+                        );
+                        start.x = e.clientX;
+                        start.y = e.clientY;
+                      }}
+                      onKeyDown={(e) => {
+                        const dx =
+                          Number(e.key === "ArrowRight") -
+                          Number(e.key === "ArrowLeft");
+                        const dy =
+                          Number(e.key === "ArrowDown") -
+                          Number(e.key === "ArrowUp");
+                        if (dx || dy) {
+                          e.preventDefault();
+                          adjust(
+                            current.zoom,
+                            current.x + dx * 30,
+                            current.y + dy * 30,
+                          );
+                        }
+                      }}
+                    >
+                      <Photo shot={current.image} />
+                    </div>
+                  ) : (
+                    <>
+                      <img className="art" src="./camera.svg" alt="" />
+                      <button
+                        disabled={busy}
+                        className="primary relative"
+                        onClick={() => {
+                          report("");
+                          open(true);
+                        }}
+                      >
+                        <Lens />
+                        Start camera
+                      </button>
+                    </>
+                  )}
+                  {(!current || camera) && (
+                    <span className={camera ? "hud live-hud" : "hud"}>
+                      SHOT {active + 1} / {count}
+                    </span>
+                  )}
+                </div>
+              </Viewfinder>
               {current && !camera && (
                 <div className="mt-3">
                   <p className="text-sm">

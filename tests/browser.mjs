@@ -26,7 +26,15 @@ try {
     await click("Start camera");
     await page.getByRole("alert").waitFor();
     await page.context().grantPermissions(["camera"]);
+    await click("Full screen");
+    await page.locator(".viewfinder.expanded").waitFor();
+    await click("Exit full screen");
+    await page.waitForFunction(() => !document.fullscreenElement);
     await click("Start camera");
+    await click("Full screen");
+    await page.locator(".viewfinder.expanded").waitFor();
+    const finder = await page.locator(".finder").boundingBox();
+    assert(Math.abs(finder.width / finder.height - 4 / 3) < 0.01);
     const timer = page.getByLabel("Camera timer");
     for (const duration of ["5", "10"]) {
       await timer.selectOption(duration);
@@ -71,6 +79,11 @@ try {
     );
     await click("Close camera");
     await page.waitForFunction(() => window.track.readyState === "ended");
+    await page.waitForFunction(
+      () =>
+        !document.fullscreenElement &&
+        !document.querySelector(".viewfinder.expanded"),
+    );
     await click("Reset");
     assert(await page.getByText("Customize").isDisabled());
     const upload = async (...colors) => {
