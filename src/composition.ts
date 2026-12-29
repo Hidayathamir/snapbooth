@@ -1,6 +1,7 @@
 import { paint, type Border, type Filter } from "./strip";
 import { ticket } from "./ticket";
 import { keepsakes, drawKeepsake, type Keepsake } from "./keepsakes";
+import type { Look } from "./look";
 
 export type Template = "Classic" | "Theater Ticket" | Keepsake;
 export const templates: Template[] = [
@@ -24,23 +25,40 @@ export type Options = {
   layout: (typeof layouts)[number];
   caption: string;
   stickers: Sticker[];
+  // Older drafts do not have these. A missing value means the template default.
+  title?: string;
+  subtitle?: string;
 };
+type Themed = Pick<Options, "template" | "date" | "title" | "subtitle">;
 
-function paper({ template, border }: Options) {
-  if (template === "Classic") return border;
-  return template === "Theater Ticket" ? "#f8ede2" : keepsakes[template][0];
+export function defaults(template: Exclude<Template, "Classic">): Look {
+  const [paper, ink, title, subtitle] =
+    template === "Theater Ticket"
+      ? ["#f8ede2", "#98212d", "THEATER TICKET", "Admit One · Snapbooth Cinema"]
+      : keepsakes[template];
+  return { paper, ink, title, subtitle };
+}
+
+function look(options: Themed & { template: Exclude<Template, "Classic"> }) {
+  const base = defaults(options.template);
+  return {
+    ...base,
+    title: options.title?.trim() || base.title,
+    subtitle: options.subtitle?.trim() || base.subtitle,
+  };
 }
 
 function theme(
   target: HTMLCanvasElement,
   photos: HTMLCanvasElement,
   count: number,
-  options: Pick<Options, "template" | "date">,
+  options: Themed,
 ) {
   const { template, date } = options;
-  if (template === "Theater Ticket") ticket(target, photos, count, date);
-  else if (template !== "Classic")
-    drawKeepsake(target, photos, count, date, template);
+  if (template === "Classic") return;
+  const style = look({ ...options, template });
+  if (template === "Theater Ticket") ticket(target, photos, count, date, style);
+  else drawKeepsake(target, photos, count, date, template, style);
 }
 
 function collage(photos: HTMLCanvasElement, count: number, options: Options) {
@@ -59,7 +77,10 @@ function collage(photos: HTMLCanvasElement, count: number, options: Options) {
   canvas.width = width;
   canvas.height = head + body + tail;
   const c = canvas.getContext("2d")!;
-  c.fillStyle = paper(options);
+  c.fillStyle =
+    template === "Classic"
+      ? options.border
+      : look({ ...options, template }).paper;
   c.fillRect(0, 0, width, canvas.height);
   if (decorated) {
     const sample = document.createElement("canvas");

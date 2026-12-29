@@ -1,3 +1,5 @@
+import { fit, type Look } from "./look";
+
 export const keepsakes = {
   "Family Album": ["#f8edce", "#354c3c", "Our Family", "TOGETHER AT HOME"],
   "Sunny Days": ["#fff6cf", "#984116", "Happy Days", "A LITTLE SUNSHINE"],
@@ -20,8 +22,8 @@ export function drawKeepsake(
   count: number,
   date: Date,
   name: Keepsake,
+  { paper, ink, title, subtitle }: Look,
 ) {
-  const [paper, ink, title, caption] = keepsakes[name];
   const footer = 340 + count * 800;
   canvas.width = 1200;
   canvas.height = footer + 192;
@@ -239,13 +241,10 @@ export function drawKeepsake(
   motif(178, 177);
   motif(1022, 177);
   c.fillStyle = ink;
-  c.font =
-    name === "Anniversary" || name === "Wedding"
-      ? "italic 116px Georgia,serif"
-      : "108px Lobster,cursive";
-  c.fillText(title, 600, 195, 665);
-  c.font = "bold 30px monospace";
-  c.fillText(caption, 600, 271);
+  if (name === "Anniversary" || name === "Wedding")
+    fit(c, title, 600, 195, 116, "Georgia,serif", 665, "italic");
+  else fit(c, title, 600, 195, 108, "Lobster,cursive", 665);
+  fit(c, subtitle, 600, 271, 30, "monospace", 700, "bold");
   for (let i = 0; i < count; i++) {
     const y = 340 + i * 800;
     c.fillStyle = name === "Anniversary" ? ink : "#fff";

@@ -1,16 +1,19 @@
+import { fit, type Look } from "./look";
+
 export function ticket(
   canvas: HTMLCanvasElement,
   photos: HTMLCanvasElement,
   count: number,
   date: Date,
+  { paper, ink, title, subtitle }: Look,
 ) {
   canvas.width = 1200;
   const footer = 480 + count * 762;
   canvas.height = footer + 560;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#f8ede2";
+  ctx.fillStyle = paper;
   ctx.fillRect(0, 0, 1200, canvas.height);
-  ctx.fillStyle = ctx.strokeStyle = "#98212d";
+  ctx.fillStyle = ctx.strokeStyle = ink;
   ctx.lineWidth = 6;
   ctx.strokeRect(38, 38, 1124, canvas.height - 76);
   ctx.lineWidth = 2;
@@ -23,8 +26,8 @@ export function ticket(
   print("✦", 142, "48px serif", 108);
   print("✦", 142, "48px serif", 1092);
   print("★  ★  ★", 142, "46px serif");
-  print("THEATER TICKET", 245, "bold 88px sans-serif");
-  print("Admit One · Snapbooth Cinema", 334, "60px Lobster, cursive");
+  fit(ctx, title, 600, 245, 88, "sans-serif", 1000, "bold");
+  fit(ctx, subtitle, 600, 334, 60, "Lobster, cursive", 1000);
   print("LIVE  ·  LAUGH  ·  LOVE", 408, "bold 23px monospace");
   for (let i = 0; i < count; i++) {
     const y = 480 + i * 762;
@@ -39,7 +42,7 @@ export function ticket(
   ctx.lineTo(1146, 16);
   ctx.stroke();
   ctx.setLineDash([]);
-  print("THEATER TICKET", 118, "bold 52px sans-serif");
+  fit(ctx, title, 600, 118, 52, "sans-serif", 1000, "bold");
   print("★  ★  ★", 172, "30px serif");
   const day = date
     .toLocaleDateString("en-GB", { day: "2-digit", month: "short" })

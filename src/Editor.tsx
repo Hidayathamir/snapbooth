@@ -8,6 +8,7 @@ import {
   previews,
   templates,
   layouts,
+  defaults,
   stickers,
   type Sticker,
   type Options,
@@ -79,33 +80,15 @@ export default function Editor({
     }
   }
   useLayoutEffect(() => {
-    compose(canvas.current!, shots, {
-      template,
-      date,
-      filter,
-      border,
-      layout,
-      caption,
-      stickers: selected,
-    });
-  }, [shots, border, filter, template, date, layout, caption, selected]);
+    compose(canvas.current!, shots, options);
+  }, [shots, options]);
   async function download(format: "png" | "gif") {
     lock(true);
     setSaved("");
     try {
       const blob =
         format === "gif"
-          ? await (
-              await import("./animation")
-            ).animation(shots, {
-              template,
-              date,
-              filter,
-              border,
-              layout,
-              caption,
-              stickers: selected,
-            })
+          ? await (await import("./animation")).animation(shots, options)
           : await png();
       const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
       setSaved(await saveFile(blob, `snapbooth-${timestamp}.${format}`));
@@ -151,6 +134,29 @@ export default function Editor({
             </button>
           ))}
         </div>
+        {template !== "Classic" && (
+          <>
+            <h2>Template text</h2>
+            <input
+              className="w-full rounded-xl p-3 border"
+              aria-label="Title"
+              placeholder={defaults(template).title}
+              maxLength={32}
+              value={options.title ?? ""}
+              disabled={saving}
+              onChange={(e) => update({ title: e.target.value }, "title")}
+            />
+            <input
+              className="w-full rounded-xl p-3 border mt-2"
+              aria-label="Subtitle"
+              placeholder={defaults(template).subtitle}
+              maxLength={40}
+              value={options.subtitle ?? ""}
+              disabled={saving}
+              onChange={(e) => update({ subtitle: e.target.value }, "subtitle")}
+            />
+          </>
+        )}
         <h2>Filter</h2>
         {(["Original", "Monochrome", "Warm"] as const).map((name) => (
           <button

@@ -304,6 +304,24 @@ try {
     }
     await click("Customize");
     await click("Love Letter");
+    const image = () =>
+      page.locator(".print-preview canvas").evaluate((c) => c.toDataURL());
+    const changes = async (action) => {
+      const before = await image();
+      await action();
+      await page.waitForTimeout(100);
+      assert.notEqual(await image(), before);
+    };
+    for (const name of ["Title", "Subtitle"]) {
+      const original = await image();
+      await changes(() =>
+        page.getByLabel(name, { exact: true }).fill("Hidayat & family, 2026"),
+      );
+      await page.getByLabel(name, { exact: true }).fill("");
+      await page.waitForTimeout(100);
+      assert.equal(await image(), original);
+    }
+    await page.getByLabel("Title", { exact: true }).fill("Our own title");
     await page.getByLabel("Caption").fill("Family day");
     await click("Undo");
     assert.equal(await page.getByLabel("Caption").inputValue(), "");
@@ -320,6 +338,10 @@ try {
         .getByRole("button", { name: "Love Letter" })
         .getAttribute("aria-pressed"),
       "true",
+    );
+    assert.equal(
+      await page.getByLabel("Title", { exact: true }).inputValue(),
+      "Our own title",
     );
     await click("Delete draft");
     await page.getByText("Saved draft deleted.").waitFor();
