@@ -341,3 +341,137 @@ footer {
     transition: none;
   }
 }
+.editor button.swatch[aria-pressed] {
+  width: 44px;
+  padding: 4px;
+  min-height: 44px;
+  margin: 3px;
+}
+.swatch span {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.swatch[aria-pressed="true"] span {
+  box-shadow: 0 0 0 2px #481312;
+}
+.backdrops {
+  margin-top: 8px;
+  padding: 4px 14px;
+  border: 1px solid #ffe8c353;
+  border-radius: 16px;
+}
+.backdrops[open] {
+  padding-bottom: 14px;
+}
+.backdrops summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: bold;
+}
+.backdrops button,
+.backdrops .relative {
+  border: 1px solid #ffe8c378;
+  border-radius: 30px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.backdrops button[aria-pressed="true"] {
+  background: #ffe8c3;
+  color: #481312;
+}
+.backdrops label:focus-within {
+  outline: 2px solid #ffbd58;
+}
+@media (min-width: 761px) {
+  .booth:has(.backdrops) aside {
+    align-self: start;
+    position: sticky;
+    top: 10px;
+  }
+  .booth:has(.backdrops) .paper button {
+    aspect-ratio: 4/3;
+    width: 100%;
+  }
+}
+@media (max-width: 480px) {
+  .camera-controls button {
+    padding: 0 10px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .camera-controls .primary svg {
+    display: none;
+  }
+}
+.paper button[data-index] {
+  touch-action: none;
+  cursor: grab;
+}
+.paper button[data-drop="true"] {
+  outline: 4px solid #ff984c;
+}
+.order-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  margin: -10px 0 8px;
+}
+.order-tools button {
+  padding: 0;
+  width: 44px;
+  font-size: 22px;
+}
+.order-tools button:disabled {
+  opacity: 0.4;
+}
+.editor .template-grid button[aria-pressed] {
+  border-radius: 14px;
+  justify-content: flex-start;
+  padding: 6px;
+  line-height: 1.15;
+  text-align: left;
+  margin: 2px;
+}
+.template-grid img {
+  width: 36px;
+  border-radius: 4px;
+}
+.editor .print-preview {
+  position: sticky;
+  top: 20px;
+  align-self: start;
+  z-index: 2;
+}
+.editor canvas {
+  margin: 0 auto;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+.editor > div {
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .editor .print-preview {
+    top: 0;
+    padding: 8px 0;
+    background: #481312;
+    border-radius: 12px;
+  }
+  .editor button,
+  .editor input {
+    scroll-margin-top: 36vh;
+  }
+  .editor canvas {
+    max-height: 32vh;
+  }
+  .editor {
+    display: flex;
+    flex-direction: column;
+  }
+  .editor > div {
+    width: 100%;
+  }
+}

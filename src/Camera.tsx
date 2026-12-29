@@ -1,26 +1,38 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera as Lens, X } from "lucide-react";
-import { frame } from "./session";
+import { Camera as Lens, SwitchCamera, X } from "lucide-react";
+import { frame, type Shot } from "./session";
 import { remaining } from "./countdown";
 
 type Props = {
-  onShot: (shot: HTMLCanvasElement) => void;
+  rear: boolean;
+  fallback: () => void;
+  flip: () => void;
+  onShot: (shot: Shot) => void;
   onClose: () => void;
   onError: () => void;
   lock: (value: boolean) => void;
   retake: boolean;
+  emptyCount: number;
 };
 export default function Camera({
+  rear,
+  fallback,
+  flip,
   onShot,
   onClose,
   onError,
   lock,
   retake,
+  emptyCount,
 }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const timer = useRef(0);
+  const save = useRef(onShot);
+  useEffect(() => {
+    save.current = onShot;
+  }, [onShot]);
   useEffect(() => {
     let closed = false;
     let stream: MediaStream | undefined;
@@ -30,7 +42,10 @@ export default function Camera({
     async function open() {
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 1440 } },
+          video: {
+            facingMode: rear ? { exact: "environment" } : "user",
+            width: { ideal: 1440 },
+          },
           audio: false,
         });
         if (closed) return stop();
@@ -39,7 +54,10 @@ export default function Camera({
         await video.current!.play();
         if (!closed) setReady(true);
       } catch {
-        if (!closed) onError();
+        if (!closed) {
+          if (rear) fallback();
+          else onError();
+        }
       }
     }
     open();
@@ -48,24 +66,29 @@ export default function Camera({
       stop();
       clearInterval(timer.current);
     };
-  }, [onError]);
+  }, [onError, rear, fallback]);
   function cancel() {
     clearInterval(timer.current);
     lock(false);
     setSeconds(0);
   }
-  function capture() {
-    const start = performance.now();
+  function capture(total = 1) {
+    let start = performance.now();
     lock(true);
     setSeconds(3);
     timer.current = window.setInterval(() => {
       const left = remaining(performance.now() - start);
       setSeconds(left);
       if (!left) {
-        cancel();
         try {
-          onShot(frame(video.current!, true));
+          save.current(frame(video.current!, !rear));
+          if (--total === 0) cancel();
+          else {
+            start = performance.now();
+            setSeconds(3);
+          }
         } catch {
+          cancel();
           onError();
         }
       }
@@ -77,8 +100,16 @@ export default function Camera({
         muted
         playsInline
         ref={video}
-        className="absolute inset-0 size-full object-cover -scale-x-100"
+        className={`absolute inset-0 size-full object-cover ${rear ? "" : "-scale-x-100"}`}
       />
+      <button
+        className="secondary absolute right-4 top-4 text-sm"
+        disabled={!ready || seconds > 0}
+        onClick={flip}
+      >
+        <SwitchCamera />
+        {rear ? "Use front" : "Use back"}
+      </button>
       {!ready && <span>Waiting for camera…</span>}
       {seconds > 0 && (
         <strong
@@ -88,15 +119,24 @@ export default function Camera({
           {seconds}
         </strong>
       )}
-      <div className="absolute bottom-5 flex gap-2">
+      <div className="camera-controls absolute bottom-5 flex gap-2">
         <button
           className="primary"
           disabled={!ready}
-          onClick={seconds ? cancel : capture}
+          onClick={seconds ? cancel : () => capture()}
         >
           <Lens />
           {seconds ? "Cancel" : retake ? "Retake" : "Take photo"}
         </button>
+        {!seconds && !retake && emptyCount > 1 && (
+          <button
+            className="secondary"
+            disabled={!ready}
+            onClick={() => capture(emptyCount)}
+          >
+            Take all ({emptyCount})
+          </button>
+        )}
         <button
           className="secondary"
           aria-label="Close camera"

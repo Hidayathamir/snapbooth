@@ -1,5 +1,5 @@
 export type Filter = "Original" | "Monochrome" | "Warm";
-export type Border = "White" | "Black";
+export type Border = `#${string}`;
 export const height = (count: number) => 120 + 810 * count + 40 * (count - 1);
 
 export function paint(

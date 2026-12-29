@@ -1,6 +1,27 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, Download } from "lucide-react";
-import { paint, type Border, type Filter } from "./strip";
+import { type Border, type Filter } from "./strip";
+import {
+  compose,
+  previews,
+  templates,
+  layouts,
+  stickers,
+  type Sticker,
+  type Template,
+  type Options,
+} from "./composition";
+
+const colors = {
+  White: "#ffffff",
+  Black: "#000000",
+  Cream: "#ffe6bb",
+  Rose: "#ffb3c6",
+  Lavender: "#cbbaff",
+  Sky: "#99d9ff",
+  Mint: "#97e6c8",
+  Cherry: "#b51e39",
+} as const;
 
 export default function Editor({
   shots,
@@ -10,40 +31,95 @@ export default function Editor({
   onBack: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [template, setTemplate] = useState<Template>("Classic");
+  const [date] = useState(() => new Date());
+  const [thumbs] = useState(() => previews(shots, date));
+  const [layout, setLayout] = useState<Options["layout"]>("Strip");
+  const [caption, setCaption] = useState("");
+  const [selected, setSelected] = useState<Sticker[]>([]);
   const [filter, choose] = useState<Filter>("Original");
-  const [border, change] = useState<Border>("White");
-  const [failed, report] = useState(false);
+  const [border, change] = useState<Border>(colors.White);
+  const [failed, report] = useState<"png" | "gif" | null>(null);
   const [saving, lock] = useState(false);
   useLayoutEffect(() => {
-    paint(canvas.current!, shots, border, filter);
-  }, [shots, border, filter]);
-  async function download() {
+    compose(canvas.current!, shots, {
+      template,
+      date,
+      filter,
+      border,
+      layout,
+      caption,
+      stickers: selected,
+    });
+  }, [shots, border, filter, template, date, layout, caption, selected]);
+  async function download(format: "png" | "gif") {
     lock(true);
     try {
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.current!.toBlob(resolve, "image/png"),
-      );
+      const blob =
+        format === "gif"
+          ? await (
+              await import("./animation")
+            ).animation(shots, {
+              template,
+              date,
+              filter,
+              border,
+              layout,
+              caption,
+              stickers: selected,
+            })
+          : await new Promise<Blob | null>((resolve) =>
+              canvas.current!.toBlob(resolve, "image/png"),
+            );
       if (!blob) throw Error("Encoding failed");
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = "snapbooth.png";
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      link.download = `snapbooth-${timestamp}.${format}`;
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
       link.click();
-      report(false);
+      report(null);
     } catch {
-      report(true);
+      report(format);
     } finally {
       lock(false);
     }
   }
   return (
     <section className="booth editor">
-      <canvas ref={canvas} aria-label="Finished photo strip" />
+      <div className="print-preview">
+        <canvas ref={canvas} aria-label="Finished photo strip" />
+      </div>
       <div>
         <button disabled={saving} onClick={onBack}>
           <ArrowLeft />
           Back to photos
         </button>
+        <h2>Layout</h2>
+        {layouts.map((name) => (
+          <button
+            key={name}
+            disabled={saving}
+            aria-pressed={layout === name}
+            onClick={() => setLayout(name)}
+          >
+            {name}
+          </button>
+        ))}
+        <h2>Template</h2>
+        <div className="template-grid grid grid-cols-2 gap-1 text-sm">
+          {templates.map((name, i) => (
+            <button
+              key={name}
+              disabled={saving}
+              aria-pressed={template === name}
+              onClick={() => setTemplate(name)}
+            >
+              <img alt="" src={thumbs[i]} width="36" height="64" />
+              {name}
+            </button>
+          ))}
+        </div>
         <h2>Filter</h2>
         {(["Original", "Monochrome", "Warm"] as const).map((name) => (
           <button
@@ -55,21 +131,85 @@ export default function Editor({
             {name}
           </button>
         ))}
-        <h2>Frame</h2>
-        {(["White", "Black"] as const).map((name) => (
+        {template === "Classic" && (
+          <>
+            <h2>Strip background</h2>
+            <div className="flex flex-wrap justify-center md:justify-start">
+              {Object.entries(colors).map(([name, color]) => (
+                <button
+                  key={name}
+                  disabled={saving}
+                  aria-label={name}
+                  title={name}
+                  aria-pressed={border === color}
+                  onClick={() => change(color)}
+                  className="swatch"
+                >
+                  <span style={{ backgroundColor: color }} />
+                </button>
+              ))}
+            </div>
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="color"
+                className="size-11 cursor-pointer"
+                disabled={saving}
+                value={border}
+                onChange={(e) => change(e.target.value as Border)}
+              />
+              Custom color
+            </label>
+          </>
+        )}
+        <h2>Caption</h2>
+        <input
+          className="w-full rounded-xl p-3 border"
+          aria-label="Caption"
+          placeholder="Names, date or a short message"
+          maxLength={65}
+          value={caption}
+          disabled={saving}
+          onChange={(e) => setCaption(e.target.value)}
+        />
+        <h2>Stickers</h2>
+        {(Object.keys(stickers) as Sticker[]).map((name) => (
           <button
             key={name}
+            title={name}
+            aria-label={name}
             disabled={saving}
-            aria-pressed={border === name}
-            onClick={() => change(name)}
+            aria-pressed={selected.includes(name)}
+            onClick={() =>
+              setSelected(
+                selected.includes(name)
+                  ? selected.filter((s) => s !== name)
+                  : [...selected, name],
+              )
+            }
           >
-            {name}
+            <span className="text-2xl">{stickers[name]}</span>
           </button>
         ))}
-        <button className="primary mt-6" disabled={saving} onClick={download}>
-          <Download />
-          {saving ? "Saving…" : failed ? "Retry" : "Download PNG"}
-        </button>
+        <div className="flex gap-3 flex-wrap mt-6">
+          <button
+            className="primary"
+            disabled={saving}
+            onClick={() => download("png")}
+          >
+            <Download />
+            {saving ? "Saving…" : failed === "png" ? "Retry" : "Download PNG"}
+          </button>
+          <button
+            className="secondary"
+            disabled={saving}
+            onClick={() => download("gif")}
+          >
+            {failed === "gif" ? "Retry GIF" : "Download GIF"}
+          </button>
+        </div>
+        <p className="text-sm mt-3">
+          GIFs loop through the photos one at a time.
+        </p>
         {failed && <p role="alert">Could not save the strip. Try again.</p>}
       </div>
     </section>

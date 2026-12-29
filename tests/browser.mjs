@@ -31,6 +31,21 @@ try {
     await click("Cancel");
     await click("Take photo");
     await page.locator(".paper canvas").waitFor();
+    if (width === 375) {
+      await click("Take all (3)");
+      await page.locator(".paper canvas").nth(1).waitFor();
+      await click("Cancel");
+      assert.equal(await page.locator(".paper canvas").count(), 2);
+      await click("Take all (2)");
+      await page.locator(".paper canvas").nth(3).waitFor({ timeout: 9500 });
+      await page.locator("video").waitFor({ state: "detached" });
+      assert(await page.getByText("Customize").isEnabled());
+      await click("Reset");
+      await click("Start camera");
+    }
+    await page.waitForFunction(
+      () => document.querySelector("video")?.srcObject?.active,
+    );
     await page.evaluate(
       () =>
         (window.track = document
@@ -41,21 +56,61 @@ try {
     await page.waitForFunction(() => window.track.readyState === "ended");
     await click("Reset");
     assert(await page.getByText("Customize").isDisabled());
-    const upload = async (color) => {
-      const buffer = Buffer.from(
-        `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"><rect width="120" height="90" fill="${color}"/></svg>`,
-      );
-      await page
-        .locator("input")
-        .setInputFiles({ name: "test.svg", mimeType: "image/svg+xml", buffer });
+    const upload = async (...colors) => {
+      const files = colors.map((color) => {
+        const buffer = Buffer.from(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"><rect width="120" height="90" fill="${color}"/></svg>`,
+        );
+        return { name: `${color}.svg`, mimeType: "image/svg+xml", buffer };
+      });
+      await page.locator(".actions input[type=file]").setInputFiles(files);
       await page.waitForFunction(
         () => !document.querySelector(".actions button").disabled,
       );
     };
-    for (const color of ["red", "yellow", "blue", "purple"])
-      await upload(color);
+    await page.locator("input[type=file]").setInputFiles({
+      name: "portrait.svg",
+      mimeType: "image/svg+xml",
+      buffer: Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="240"><rect width="120" height="240" fill="blue"/><rect width="120" height="60" fill="red"/></svg>`,
+      ),
+    });
+    await click("Photo 1, replace");
+    const preview = page.locator(".finder canvas");
+    const sample = () =>
+      preview.evaluate((c) =>
+        Array.from(c.getContext("2d").getImageData(50, 50, 1, 1).data),
+      );
+    assert.deepEqual(await sample(), [0, 0, 255, 255]);
+    await click("Fit");
+    assert.deepEqual(await sample(), [255, 255, 255, 255]);
+    await click("Fill");
+    const box = await preview.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 4);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.9);
+    await page.mouse.up();
+    assert.deepEqual(await sample(), [255, 0, 0, 255]);
+    await page.getByRole("slider").press("End");
+    assert.equal(await page.getByRole("slider").inputValue(), "3");
+    await click("Reset");
+    await upload("red", "yellow", "blue", "purple");
     await click("Photo 2, replace");
     await upload("green");
+    await page
+      .locator(".paper button")
+      .nth(0)
+      .dragTo(page.locator(".paper button").nth(1));
+    assert.equal(
+      await page.locator(".paper button").nth(1).getAttribute("aria-pressed"),
+      "true",
+    );
+    await click("Move earlier");
+    await page.getByText("Photo adjustments").click();
+    await page.getByLabel("Brightness").fill("0");
+    assert.deepEqual(await sample(), [0, 0, 0, 255]);
+    await click("Reset adjustments");
+    assert.deepEqual(await sample(), [255, 0, 0, 255]);
     for (const count of [3, 4]) {
       await click(`${count} photos`);
       await click("Customize");
@@ -77,6 +132,59 @@ try {
       await click("Original");
       await click("Black");
       assert.equal((await pixel(0))[0], 0);
+      await click("Mint");
+      assert.deepEqual(await pixel(0), [151, 230, 200, 255]);
+      await page.locator("input[type=color]").fill("#123456");
+      assert.deepEqual(await pixel(0), [18, 52, 86, 255]);
+      await click("Theater Ticket");
+      assert.deepEqual(await pixel(0), [248, 237, 226, 255]);
+      assert.equal(
+        await page.locator("canvas").getAttribute("height"),
+        String(1040 + 762 * count),
+      );
+      for (const name of [
+        "Family Album",
+        "Sunny Days",
+        "Birthday",
+        "Love Letter",
+        "Anniversary",
+        "Flower Garden",
+      ]) {
+        await click(name);
+        assert.equal(
+          await page.locator("canvas").getAttribute("height"),
+          String(532 + 800 * count),
+        );
+        assert.deepEqual(await pixel(600), [255, 0, 0, 255]);
+        assert.deepEqual(await pixel(1400), [0, 128, 0, 255]);
+        assert(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+      }
+      await click("Classic");
+      assert.equal(await page.locator(".template-grid img").count(), 8);
+      for (const layout of ["Grid", "Polaroid", "Horizontal"]) {
+        await click(layout);
+        assert.equal(
+          await page.locator("canvas").getAttribute("width"),
+          String(layout === "Horizontal" ? count * 1120 + 80 : 2320),
+        );
+      }
+      await click("Strip");
+      await page.getByLabel("Caption").fill("Our day");
+      await click("Hearts");
+      const gifEvent = page.waitForEvent("download");
+      await click("Download GIF");
+      const gifData = await readFile(await (await gifEvent).path());
+      assert.equal(gifData.toString("ascii", 0, 6), "GIF89a");
+      assert.equal(gifData.readUInt16LE(6), 600);
+      assert.equal(gifData.readUInt16LE(8), 545);
+      assert.equal(gifData.toString("hex").split("21f904").length - 1, count);
+      await click("Hearts");
+      await page.getByLabel("Caption").fill("");
+      assert.deepEqual(await pixel(100), [255, 0, 0, 255]);
       await page.evaluate(() => {
         const c = document.querySelector("canvas");
         c.toBlob = (cb) => {
@@ -87,7 +195,12 @@ try {
       await click("Download PNG");
       const event = page.waitForEvent("download");
       await click("Retry");
-      const data = await readFile(await (await event).path());
+      const download = await event;
+      assert.match(
+        download.suggestedFilename(),
+        /^snapbooth-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.png$/,
+      );
+      const data = await readFile(await download.path());
       assert.equal(data.readUInt32BE(16), 1200);
       assert.equal(data.readUInt32BE(20), count === 3 ? 2630 : 3480);
       assert(

@@ -1,12 +1,30 @@
 # Snapbooth
 
 Run `npm ci` and `npm run dev`. Open the local URL and allow camera
-access, or upload photos one at a time. Use HTTPS outside localhost.
+access, or select multiple photos at once. The first replaces the selected
+slot. The rest fill empty slots in order. Use HTTPS outside localhost.
 Choose three or four slots. Select a thumbnail to replace it. Select
 Customize to change the filter and frame, then download the PNG.
 Reset or reload clears your photos. Back to photos resets styling.
+
+Drag thumbnails or use the arrows to reorder. Photo adjustments apply
+to the selected photo. Customize shows sample templates using your first
+two photos. Select a layout, add a caption, and toggle corner stickers.
+PNG saves the full composition. GIF cycles through individual photos
+with your template, caption, stickers and filter at 850 ms per frame.
 
 Run `npm test`, `npm run build`, then `npm run preview` to check the build.
 For GitHub Pages, use the Pages static site workflow with `npm ci` and
 `npm run build` before upload. Set the artifact path to `dist`.
 No hosting or repository credentials are required for local use.
+
+Use Take all to fill the remaining empty slots with a three-second timer
+per photo. Cancel keeps completed shots. Select a photo to drag, zoom,
+or open Photo background. Select Original to restore the background.
+Changes apply after capture. AI can miss hair, small faces, or dark clothing.
+
+The optional local model comes from [MediaPipe Selfie Segmenter](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite).
+The build copies the local vision runtime into `public/vision`.
+Background images: Unsplash [beach](https://images.unsplash.com/photo-1507525428034-b723cf961d3e),
+[lake](https://images.unsplash.com/photo-1470770841072-f978cf4d019e),
+[flowers](https://images.unsplash.com/photo-1490750967868-88aa4486c946).

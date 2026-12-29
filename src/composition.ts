@@ -1,0 +1,179 @@
+import { paint, type Border, type Filter } from "./strip";
+import { ticket } from "./ticket";
+import { keepsakes, drawKeepsake, type Keepsake } from "./keepsakes";
+
+export type Template = "Classic" | "Theater Ticket" | Keepsake;
+export const templates: Template[] = [
+  "Classic",
+  "Theater Ticket",
+  ...(Object.keys(keepsakes) as Keepsake[]),
+];
+export const layouts = ["Strip", "Grid", "Horizontal", "Polaroid"] as const;
+export const stickers = {
+  Hearts: "♥",
+  Flowers: "✿",
+  Stars: "★",
+  Sparkles: "✦",
+};
+export type Sticker = keyof typeof stickers;
+export type Options = {
+  template: Template;
+  date: Date;
+  filter: Filter;
+  border: Border;
+  layout: (typeof layouts)[number];
+  caption: string;
+  stickers: Sticker[];
+};
+
+function paper({ template, border }: Options) {
+  if (template === "Classic") return border;
+  return template === "Theater Ticket" ? "#f8ede2" : keepsakes[template][0];
+}
+
+function theme(
+  target: HTMLCanvasElement,
+  photos: HTMLCanvasElement,
+  count: number,
+  options: Pick<Options, "template" | "date">,
+) {
+  const { template, date } = options;
+  if (template === "Theater Ticket") ticket(target, photos, count, date);
+  else if (template !== "Classic")
+    drawKeepsake(target, photos, count, date, template);
+}
+
+function collage(photos: HTMLCanvasElement, count: number, options: Options) {
+  const { layout, template } = options;
+  const row = layout === "Horizontal",
+    instant = layout === "Polaroid";
+  const cols = row ? count : 2;
+  const cell = instant ? 1010 : 850;
+  const width = cols * 1120 + 80;
+  const body = cell * (row ? 1 : 2) + 80;
+  const canvas = document.createElement("canvas");
+  const decorated = template !== "Classic";
+  const ticketStyle = template === "Theater Ticket";
+  const head = decorated ? (ticketStyle ? 480 : 340) : 0;
+  const tail = decorated ? (ticketStyle ? 560 : 192) : 0;
+  canvas.width = width;
+  canvas.height = head + body + tail;
+  const c = canvas.getContext("2d")!;
+  c.fillStyle = paper(options);
+  c.fillRect(0, 0, width, canvas.height);
+  if (decorated) {
+    const sample = document.createElement("canvas");
+    theme(sample, photos, 1, options);
+    const left = (width - 1200) / 2;
+    c.drawImage(sample, 0, 0, 1200, head, left, 0, 1200, head);
+    c.drawImage(
+      sample,
+      0,
+      sample.height - tail,
+      1200,
+      tail,
+      left,
+      head + body,
+      1200,
+      tail,
+    );
+  }
+  for (let i = 0; i < count; i++) {
+    const center = !row && count === 3 && i === 2;
+    const x = center ? width / 2 : 600 + (i % cols) * 1120;
+    const y = head + 40 + cell * (Math.floor(i / cols) + 0.5);
+    c.save();
+    c.translate(x, y);
+    if (instant) {
+      c.rotate(i % 2 ? 0.038 : -0.038);
+      c.shadowColor = "#28130a55";
+      c.shadowBlur = 22;
+      c.shadowOffsetY = 10;
+      c.fillStyle = "white";
+      c.fillRect(-520, -462, 1040, 924);
+      c.shadowColor = "transparent";
+      c.drawImage(photos, 60, 60 + i * 850, 1080, 810, -485, -427, 970, 728);
+      c.fillStyle = "#422822";
+      c.textAlign = "center";
+      c.font = "52px Lobster, cursive";
+      c.fillText(`No. ${i + 1}`, 0, 404);
+    } else
+      c.drawImage(photos, 60, 60 + i * 850, 1080, 810, -540, -405, 1080, 810);
+    c.restore();
+  }
+  return canvas;
+}
+
+export function compose(
+  target: HTMLCanvasElement,
+  shots: HTMLCanvasElement[],
+  options: Options,
+) {
+  const photos = document.createElement("canvas");
+  paint(photos, shots, options.border, options.filter);
+  let base = photos;
+  if (options.layout !== "Strip") base = collage(photos, shots.length, options);
+  else if (options.template !== "Classic") {
+    base = document.createElement("canvas");
+    theme(base, photos, shots.length, options);
+  }
+  const caption = options.caption.trim();
+  target.width = base.width;
+  target.height = base.height + (caption ? 160 : 0);
+  const c = target.getContext("2d")!;
+  c.drawImage(base, 0, 0);
+  c.textAlign = "center";
+  if (caption) {
+    c.fillStyle = "#fff2da";
+    c.fillRect(0, base.height, target.width, 160);
+    c.fillStyle = "#531b20";
+    c.font = "68px Lobster, cursive";
+    c.fillText(
+      caption,
+      target.width / 2,
+      base.height + 101,
+      target.width - 110,
+    );
+  }
+  const inks = {
+    Hearts: "#e6375a",
+    Flowers: "#ba548f",
+    Stars: "#f7ac12",
+    Sparkles: "#42a899",
+  };
+  options.stickers.forEach((key, i) => {
+    c.save();
+    c.translate(i % 2 ? base.width - 100 : 100, i < 2 ? 110 : base.height - 95);
+    c.rotate(i % 2 ? 0.2 : -0.2);
+    c.font = "138px serif";
+    c.lineWidth = 15;
+    c.lineJoin = "round";
+    c.strokeStyle = "#fff";
+    c.strokeText(stickers[key], 0, 48);
+    c.fillStyle = inks[key];
+    c.fillText(stickers[key], 0, 48);
+    c.restore();
+  });
+  if (base !== photos) base.width = 0;
+  photos.width = 0;
+}
+
+export function previews(shots: HTMLCanvasElement[], date: Date) {
+  const full = document.createElement("canvas"),
+    thumb = document.createElement("canvas");
+  thumb.width = 84;
+  thumb.height = 148;
+  const photos = document.createElement("canvas");
+  paint(photos, shots.slice(0, 2), "#ffffff", "Original");
+  const result = templates.map((template) => {
+    theme(full, photos, 2, { template, date });
+    const source = template === "Classic" ? photos : full;
+    thumb
+      .getContext("2d")!
+      .drawImage(source, 0, 0, source.width, source.height, 0, 0, 84, 148);
+    return thumb.toDataURL("image/jpeg", 0.88);
+  });
+  full.width = 0;
+  photos.width = 0;
+  return result;
+}
