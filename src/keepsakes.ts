@@ -5,6 +5,12 @@ export const keepsakes = {
   "Love Letter": ["#ffe5e7", "#9f2143", "You & Me", "WITH LOVE"],
   Anniversary: ["#163d38", "#ffe1a0", "Always Us", "HAPPY ANNIVERSARY"],
   "Flower Garden": ["#f8f1f5", "#764061", "In Bloom", "GROWING TOGETHER"],
+  Eid: ["#084b48", "#ffdf98", "Eid Mubarak", "JOY · FAMILY · GRATITUDE"],
+  Christmas: ["#831a2e", "#fff1ce", "Merry Christmas", "HOME FOR THE HOLIDAYS"],
+  Autumn: ["#ffe8c3", "#7b361d", "Golden Days", "AUTUMN MEMORIES"],
+  Valentine: ["#ffcfdb", "#971333", "Be Mine", "HAPPY VALENTINE’S DAY"],
+  "Date Night": ["#201a47", "#ffdfad", "Date Night", "UNDER THE SAME STARS"],
+  Wedding: ["#fffaf0", "#675839", "Just Married", "OUR WEDDING DAY"],
 } as const;
 
 export type Keepsake = keyof typeof keepsakes;
@@ -33,6 +39,94 @@ export function drawKeepsake(
     c.save();
     c.translate(x, y);
     switch (name) {
+      case "Eid":
+        c.fillStyle = ink;
+        c.fillRect(-3, -86, 6, 42);
+        c.beginPath();
+        c.moveTo(0, -65);
+        c.lineTo(44, -26);
+        c.lineTo(32, 46);
+        c.lineTo(0, 68);
+        c.lineTo(-32, 46);
+        c.lineTo(-44, -26);
+        c.closePath();
+        c.fill();
+        c.fillStyle = "#178378";
+        c.fillRect(-25, -18, 50, 55);
+        c.fillStyle = ink;
+        c.font = "40px serif";
+        c.fillText("✦", 0, 23);
+        break;
+      case "Christmas":
+        c.fillStyle = "#ffdb89";
+        c.fillRect(-8, 36, 16, 30);
+        for (let i = 0; i < 3; i++) {
+          c.fillStyle = ["#57b995", "#268767", "#0a5e4b"][i];
+          const y = i * 32 - 65;
+          c.beginPath();
+          c.moveTo(0, y);
+          c.lineTo(40 + i * 13, y + 54);
+          c.lineTo(-40 - i * 13, y + 54);
+          c.fill();
+          dot(i % 2 ? 15 : -12, y + 34, 6, ink);
+        }
+        c.fillStyle = "#ffdb89";
+        c.font = "44px serif";
+        c.fillText("★", 0, -48);
+        break;
+      case "Autumn":
+        c.rotate(x < 600 ? -0.55 : 0.55);
+        c.fillStyle = "#d15c24";
+        c.beginPath();
+        c.moveTo(0, -76);
+        c.bezierCurveTo(84, -14, 48, 35, 0, 54);
+        c.bezierCurveTo(-48, 35, -84, -14, 0, -76);
+        c.fill();
+        c.strokeStyle = ink;
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(0, 76);
+        c.lineTo(0, -50);
+        for (const y of [-10, 16, 40]) {
+          c.moveTo(-28, y - 24);
+          c.lineTo(0, y);
+          c.lineTo(28, y - 24);
+        }
+        c.stroke();
+        break;
+      case "Valentine":
+        c.rotate(x < 600 ? -0.22 : 0.22);
+        c.font = "165px serif";
+        c.fillStyle = ink;
+        c.fillText("♥", 0, 52);
+        c.font = "102px serif";
+        c.fillStyle = "#fff2ee";
+        c.fillText("♥", 0, 29);
+        break;
+      case "Date Night":
+        dot(0, 0, 62, ink);
+        dot(24, -18, 55, paper);
+        c.fillStyle = "#e7c1ff";
+        c.font = "58px serif";
+        c.fillText("✦", 34, 18);
+        break;
+      case "Wedding":
+        c.strokeStyle = "#b39254";
+        c.lineWidth = 6;
+        c.beginPath();
+        c.arc(0, 0, 57, 0, 2 * Math.PI);
+        c.stroke();
+        for (let i = 0; i < 6; i++) {
+          c.rotate(Math.PI / 3);
+          c.fillStyle = "#809176";
+          c.beginPath();
+          c.ellipse(12, 55, 19, 7, 0.38, 0, 2 * Math.PI);
+          c.fill();
+        }
+        c.fillStyle = "#bf7872";
+        c.font = "66px serif";
+        c.fillText("♥", 0, 24);
+        break;
       case "Sunny Days":
         c.fillStyle = "#f19622";
         for (let i = 0; i < 12; i++) {
@@ -107,7 +201,15 @@ export function drawKeepsake(
         c.restore();
       }
     } else if (
-      name === "Flower Garden" &&
+      [
+        "Flower Garden",
+        "Autumn",
+        "Wedding",
+        "Christmas",
+        "Valentine",
+        "Eid",
+        "Date Night",
+      ].includes(name) &&
       y % 400 === 0 &&
       y >= 400 &&
       y < footer
@@ -138,7 +240,7 @@ export function drawKeepsake(
   motif(1022, 177);
   c.fillStyle = ink;
   c.font =
-    name === "Anniversary"
+    name === "Anniversary" || name === "Wedding"
       ? "italic 116px Georgia,serif"
       : "108px Lobster,cursive";
   c.fillText(title, 600, 195, 665);

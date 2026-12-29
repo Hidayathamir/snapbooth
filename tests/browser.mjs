@@ -166,6 +166,12 @@ try {
         "Love Letter",
         "Anniversary",
         "Flower Garden",
+        "Eid",
+        "Christmas",
+        "Autumn",
+        "Valentine",
+        "Date Night",
+        "Wedding",
       ]) {
         await click(name);
         assert.equal(
@@ -181,7 +187,7 @@ try {
         );
       }
       await click("Classic");
-      assert.equal(await page.locator(".template-grid img").count(), 8);
+      assert.equal(await page.locator(".template-grid img").count(), 14);
       for (const layout of ["Grid", "Polaroid", "Horizontal"]) {
         await click(layout);
         assert.equal(
