@@ -17,6 +17,45 @@ export const stickers = {
   Sparkles: "✦",
 };
 export type Sticker = keyof typeof stickers;
+/** The position is a part of the picture size, so it works in all layouts. */
+export type Placed = {
+  name: Sticker;
+  x: number;
+  y: number;
+  scale: number;
+  angle: number;
+};
+export const stickerSize = 150;
+
+/** Puts new stickers in the corners first. */
+export function place(
+  name: Sticker,
+  index: number,
+  width = 1200,
+  height = 3480,
+): Placed {
+  const inset = 100 + 90 * (Math.floor(index / 4) % 5);
+  const x = index % 2 ? width - inset : inset;
+  const y = index % 4 < 2 ? 110 : height - 95;
+  return {
+    name,
+    x: x / width,
+    y: y / height,
+    scale: 1,
+    angle: index % 2 ? 12 : -12,
+  };
+}
+
+/** The sticker center in pixels. It always stays inside the picture. */
+export function spot(
+  { x, y }: Pick<Placed, "x" | "y">,
+  width: number,
+  height: number,
+) {
+  const keep = (value: number, size: number) =>
+    Math.min(size - 60, Math.max(60, value * size));
+  return { x: keep(x, width), y: keep(y, height) };
+}
 export type Options = {
   template: Template;
   date: Date;
@@ -24,7 +63,7 @@ export type Options = {
   border: Border;
   layout: (typeof layouts)[number];
   caption: string;
-  stickers: Sticker[];
+  stickers: Placed[];
   // Older drafts do not have these. A missing value means the template default.
   title?: string;
   subtitle?: string;
@@ -67,7 +106,11 @@ function theme(
   else drawKeepsake(target, photos, count, date, template, style);
 }
 
-function collage(photos: HTMLCanvasElement, count: number, options: Options) {
+function collage(
+  photos: HTMLCanvasElement,
+  count: number,
+  options: Omit<Options, "caption" | "stickers">,
+) {
   const { layout, template } = options;
   const row = layout === "Horizontal",
     instant = layout === "Polaroid";
@@ -131,10 +174,10 @@ function collage(photos: HTMLCanvasElement, count: number, options: Options) {
   return canvas;
 }
 
-export function compose(
-  target: HTMLCanvasElement,
+/** Draws the photos and the template, without the caption and stickers. */
+export function layer(
   shots: HTMLCanvasElement[],
-  options: Options,
+  options: Omit<Options, "caption" | "stickers">,
 ) {
   const photos = document.createElement("canvas");
   paint(photos, shots, options.border, options.filter);
@@ -144,15 +187,25 @@ export function compose(
     base = document.createElement("canvas");
     theme(base, photos, shots.length, options);
   }
+  if (base !== photos) photos.width = 0;
+  return base;
+}
+
+export const captionHeight = 160;
+export function decorate(
+  target: HTMLCanvasElement,
+  base: HTMLCanvasElement,
+  options: Pick<Options, "caption" | "stickers">,
+) {
   const caption = options.caption.trim();
   target.width = base.width;
-  target.height = base.height + (caption ? 160 : 0);
+  target.height = base.height + (caption ? captionHeight : 0);
   const c = target.getContext("2d")!;
   c.drawImage(base, 0, 0);
   c.textAlign = "center";
   if (caption) {
     c.fillStyle = "#fff2da";
-    c.fillRect(0, base.height, target.width, 160);
+    c.fillRect(0, base.height, target.width, captionHeight);
     c.fillStyle = "#531b20";
     c.font = "68px Lobster, cursive";
     c.fillText(
@@ -168,21 +221,32 @@ export function compose(
     Stars: "#f7ac12",
     Sparkles: "#42a899",
   };
-  options.stickers.forEach((key, i) => {
+  for (const sticker of options.stickers) {
+    const { name, scale, angle } = sticker;
+    const { x, y } = spot(sticker, target.width, target.height);
     c.save();
-    c.translate(i % 2 ? base.width - 100 : 100, i < 2 ? 110 : base.height - 95);
-    c.rotate(i % 2 ? 0.2 : -0.2);
+    c.translate(x, y);
+    c.rotate((angle * Math.PI) / 180);
+    c.scale(scale, scale);
     c.font = "138px serif";
     c.lineWidth = 15;
     c.lineJoin = "round";
     c.strokeStyle = "#fff";
-    c.strokeText(stickers[key], 0, 48);
-    c.fillStyle = inks[key];
-    c.fillText(stickers[key], 0, 48);
+    c.strokeText(stickers[name], 0, 48);
+    c.fillStyle = inks[name];
+    c.fillText(stickers[name], 0, 48);
     c.restore();
-  });
-  if (base !== photos) base.width = 0;
-  photos.width = 0;
+  }
+}
+
+export function compose(
+  target: HTMLCanvasElement,
+  shots: HTMLCanvasElement[],
+  options: Options,
+) {
+  const base = layer(shots, options);
+  decorate(target, base, options);
+  base.width = 0;
 }
 
 export function previews(shots: HTMLCanvasElement[], date: Date) {

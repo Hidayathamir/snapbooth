@@ -1,5 +1,6 @@
 import { crop, type Shot } from "./session";
 import type { Project } from "./history";
+import { place, type Placed, type Sticker } from "./composition";
 
 async function store<T>(
   mode: IDBTransactionMode,
@@ -91,8 +92,16 @@ export async function loadDraft() {
     };
     slots.push(crop(await decode(source), zoom, x, y, background, adjustments));
   }
+  // Older drafts have only the names of the corner stickers.
+  const stickers = (saved.options.stickers as (Placed | Sticker)[]).map(
+    (sticker, i) => (typeof sticker === "string" ? place(sticker, i) : sticker),
+  );
   return {
-    project: { slots, count: saved.count, options: saved.options },
+    project: {
+      slots,
+      count: saved.count,
+      options: { ...saved.options, stickers },
+    },
     active: saved.active,
     editing: saved.editing,
   };

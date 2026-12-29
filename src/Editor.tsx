@@ -1,15 +1,20 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Download, Share2 } from "lucide-react";
 import PrintPanel from "./PrintPanel";
+import StickerLayer from "./StickerLayer";
 import { saveFile, shareFile } from "./files";
 import { type Border } from "./strip";
 import {
-  compose,
+  captionHeight,
+  decorate,
+  layer,
+  place,
   previews,
   templates,
   layouts,
   defaults,
   stickers,
+  type Placed,
   type Sticker,
   type Options,
 } from "./composition";
@@ -49,10 +54,32 @@ export default function Editor({
     stickers: selected,
     filter,
     border,
+    title,
+    subtitle,
+    paper,
+    ink,
   } = options;
   const thumbs = useMemo(() => previews(shots, date), [shots, date]);
-  function setSelected(stickers: Sticker[]) {
-    update({ stickers });
+  const base = useRef<HTMLCanvasElement>(null);
+  const [active, activate] = useState(-1);
+  const sticker = selected[active] as Placed | undefined;
+  function change(index: number, patch: Partial<Placed>) {
+    update(
+      {
+        stickers: selected.map((s, i) =>
+          i === index ? { ...s, ...patch } : s,
+        ),
+      },
+      `sticker-${index}-${Object.keys(patch)}`,
+    );
+  }
+  function add(name: Sticker) {
+    const { width, height } = canvas.current!;
+    const bottom = height - (caption.trim() ? captionHeight : 0);
+    const placed = place(name, selected.length, width, bottom);
+    placed.y *= bottom / height;
+    update({ stickers: [...selected, placed] });
+    activate(selected.length);
   }
   const [failed, report] = useState<"png" | "gif" | null>(null);
   const [shareError, setShareError] = useState(false);
@@ -80,7 +107,36 @@ export default function Editor({
     }
   }
   useLayoutEffect(() => {
-    compose(canvas.current!, shots, options);
+    const drawn = layer(shots, {
+      template,
+      date,
+      filter,
+      border,
+      layout,
+      title,
+      subtitle,
+      paper,
+      ink,
+    });
+    base.current = drawn;
+    return () => {
+      drawn.width = 0;
+    };
+  }, [
+    shots,
+    template,
+    date,
+    filter,
+    border,
+    layout,
+    title,
+    subtitle,
+    paper,
+    ink,
+  ]);
+  // Moving a sticker redraws only this layer.
+  useLayoutEffect(() => {
+    decorate(canvas.current!, base.current!, options);
   }, [shots, options]);
   async function download(format: "png" | "gif") {
     lock(true);
@@ -102,7 +158,17 @@ export default function Editor({
   return (
     <section className="booth editor">
       <div className="print-preview">
-        <canvas ref={canvas} aria-label="Finished photo strip" />
+        <div className="stage">
+          <canvas ref={canvas} aria-label="Finished photo strip" />
+          <StickerLayer
+            canvas={canvas}
+            stickers={selected}
+            active={active}
+            disabled={saving}
+            select={activate}
+            change={change}
+          />
+        </div>
       </div>
       <div>
         <button disabled={saving} onClick={onBack}>
@@ -255,21 +321,67 @@ export default function Editor({
         {(Object.keys(stickers) as Sticker[]).map((name) => (
           <button
             key={name}
-            title={name}
-            aria-label={name}
-            disabled={saving}
-            aria-pressed={selected.includes(name)}
-            onClick={() =>
-              setSelected(
-                selected.includes(name)
-                  ? selected.filter((s) => s !== name)
-                  : [...selected, name],
-              )
-            }
+            className="add-sticker"
+            title={`Add ${name}`}
+            aria-label={`Add ${name}`}
+            disabled={saving || selected.length >= 20}
+            onClick={() => add(name)}
           >
             <span className="text-2xl">{stickers[name]}</span>
           </button>
         ))}
+        {sticker ? (
+          <div className="sticker-tools">
+            <label>
+              Size
+              <input
+                type="range"
+                aria-label="Sticker size"
+                min={0.5}
+                max={4}
+                step={0.05}
+                disabled={saving}
+                value={sticker.scale}
+                onChange={(e) =>
+                  change(active, { scale: Number(e.target.value) })
+                }
+              />
+            </label>
+            <label>
+              Rotate
+              <input
+                type="range"
+                aria-label="Sticker rotation"
+                min={-180}
+                max={180}
+                disabled={saving}
+                value={sticker.angle}
+                onChange={(e) =>
+                  change(active, { angle: Number(e.target.value) })
+                }
+              />
+            </label>
+            <button
+              className="secondary"
+              disabled={saving}
+              onClick={() => {
+                update({ stickers: selected.filter((_, i) => i !== active) });
+                activate(-1);
+              }}
+            >
+              Remove sticker
+            </button>
+            <button disabled={saving} onClick={() => activate(-1)}>
+              Done
+            </button>
+          </div>
+        ) : (
+          <p className="text-sm">
+            {selected.length
+              ? "Tap a sticker on the picture to move or change it."
+              : "Add a sticker, then drag it on the picture."}
+          </p>
+        )}
         <div className="flex gap-3 flex-wrap mt-6">
           <button
             className="primary"

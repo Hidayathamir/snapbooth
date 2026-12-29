@@ -210,7 +210,7 @@ try {
       }
       await click("Strip");
       await page.getByLabel("Caption").fill("Our day");
-      await click("Hearts");
+      await click("Add Hearts");
       const gifEvent = page.waitForEvent("download");
       await click("Download GIF");
       const gifData = await readFile(await (await gifEvent).path());
@@ -218,7 +218,7 @@ try {
       assert.equal(gifData.readUInt16LE(6), 600);
       assert.equal(gifData.readUInt16LE(8), 545);
       assert.equal(gifData.toString("hex").split("21f904").length - 1, count);
-      await click("Hearts");
+      await click("Remove sticker");
       await page.getByLabel("Caption").fill("");
       assert.deepEqual(await pixel(100), [255, 0, 0, 255]);
       await page.evaluate(() => {
@@ -340,6 +340,39 @@ try {
     assert.equal(await page.getByLabel("Caption").inputValue(), "");
     await click("Redo");
     assert.equal(await page.getByLabel("Caption").inputValue(), "Family day");
+    const bare = await image();
+    await changes(() => click("Add Hearts"));
+    await changes(() => click("Add Stars"));
+    const handle = page.getByRole("button", { name: "Move Stars 2" });
+    await handle.scrollIntoViewIfNeeded();
+    const from = await handle.boundingBox();
+    const stage = await page.locator(".stage").boundingBox();
+    const middle = [stage.x + stage.width / 2, stage.y + stage.height / 2];
+    await changes(async () => {
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(...middle, { steps: 5 });
+      await page.mouse.up();
+    });
+    const to = await handle.boundingBox();
+    assert(Math.abs(to.x + to.width / 2 - middle[0]) < 3);
+    assert(Math.abs(to.y + to.height / 2 - middle[1]) < 3);
+    await changes(() => handle.press("ArrowLeft"));
+    await changes(() => page.getByLabel("Sticker size").fill("2"));
+    await changes(() => page.getByLabel("Sticker rotation").fill("90"));
+    // Rotation, size, and the whole move are one undo step each.
+    for (let i = 0; i < 3; i++) await click("Undo");
+    const undone = await handle.boundingBox();
+    assert(Math.abs(undone.x - from.x) < 3);
+    for (let i = 0; i < 3; i++) await click("Redo");
+    await handle.click();
+    await click("Remove sticker");
+    await page.screenshot({ path: `/tmp/opencode/ed-${width}.png` });
+    await click("Move Hearts 1");
+    const withHeart = await image();
+    await changes(() => click("Remove sticker"));
+    assert.equal(await image(), bare);
+    await click("Undo");
     page.on("dialog", (dialog) => dialog.accept());
     await click("Save draft");
     await page.getByText("Draft saved in this browser.").waitFor();
@@ -352,10 +385,35 @@ try {
         .getAttribute("aria-pressed"),
       "true",
     );
+    await page.waitForTimeout(100);
+    assert.equal(await image(), withHeart);
     assert.equal(
       await page.getByLabel("Title", { exact: true }).inputValue(),
       "Our own title",
     );
+    // A draft from an older version has only sticker names.
+    await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const open = indexedDB.open("snapbooth", 1);
+          open.onerror = reject;
+          open.onsuccess = () => {
+            const tx = open.result.transaction("drafts", "readwrite");
+            const table = tx.objectStore("drafts");
+            table.get("current").onsuccess = ({ target }) => {
+              const old = target.result;
+              old.options.stickers = ["Hearts", "Stars"];
+              table.put(old, "current");
+            };
+            tx.oncomplete = () => {
+              open.result.close();
+              resolve();
+            };
+          };
+        }),
+    );
+    await click("Open draft");
+    await page.getByRole("button", { name: "Move Stars 2" }).waitFor();
     await click("Delete draft");
     await page.getByText("Saved draft deleted.").waitFor();
     await click("Back to photos");

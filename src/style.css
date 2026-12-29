@@ -594,3 +594,56 @@ body:has(.viewfinder.expanded) {
     max-width: 94px;
   }
 }
+.stage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.editor .stage button.sticker[aria-pressed] {
+  position: absolute;
+  aspect-ratio: 1;
+  min-width: 36px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  touch-action: none;
+  cursor: grab;
+  transition: none;
+}
+.editor .stage button.sticker[aria-pressed="true"] {
+  outline: 2px dashed #ff984c;
+  outline-offset: 0;
+}
+.editor .add-sticker {
+  display: inline-flex;
+  margin: 4px;
+  border: 1px solid #ffe8c369;
+}
+.sticker-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.sticker-tools label {
+  display: grid;
+  grid-template-columns: 4rem 1fr;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+}
+.sticker-tools input {
+  height: 44px;
+  min-width: 0;
+  accent-color: #fde68a;
+}
+/* A small screen needs a larger picture while a sticker moves. */
+@media (max-width: 760px) {
+  .editor .print-preview:has(.sticker[aria-pressed="true"]) canvas {
+    max-height: 50vh;
+  }
+}
