@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Download, Share2 } from "lucide-react";
+import { ArrowLeft, Download, ImagePlus, Share2 } from "lucide-react";
 import PrintPanel from "./PrintPanel";
 import StickerLayer from "./StickerLayer";
 import { saveFile, shareFile } from "./files";
+import { readSticker } from "./session";
 import { filters, type Border } from "./strip";
 import {
   captionColors,
@@ -14,6 +15,7 @@ import {
   templates,
   layouts,
   defaults,
+  emojis,
   groups,
   stickers,
   type Placed,
@@ -50,6 +52,7 @@ export default function Editor({
   onBack: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const file = useRef<HTMLInputElement>(null);
   const {
     template,
     date,
@@ -93,13 +96,27 @@ export default function Editor({
       `sticker-${index}-${Object.keys(patch)}`,
     );
   }
-  function add(name: Sticker) {
+  function add(name: Sticker, picture?: HTMLCanvasElement) {
     const { width, height } = canvas.current!;
     const bottom = height - (caption.trim() ? captionHeight : 0);
     const placed = place(name, selected.length, width, bottom);
     placed.y *= bottom / height;
+    // A photo needs more space than a symbol.
+    if (picture) Object.assign(placed, { picture, scale: 2.5, angle: 0 });
     update({ stickers: [...selected, placed] });
     activate(selected.length);
+  }
+  const [unreadable, setUnreadable] = useState(false);
+  async function addPicture(file: File) {
+    lock(true);
+    setUnreadable(false);
+    try {
+      add("Picture", await readSticker(file));
+    } catch {
+      setUnreadable(true);
+    } finally {
+      lock(false);
+    }
   }
   const [group, showGroup] = useState("All");
   const [failed, report] = useState<"png" | "gif" | null>(null);
@@ -409,18 +426,41 @@ export default function Editor({
           </>
         )}
         <h2>Stickers</h2>
-        {(Object.keys(stickers) as Sticker[]).map((name) => (
+        {Object.entries({ ...stickers, ...emojis }).map(([name, symbol]) => (
           <button
             key={name}
             className="add-sticker"
             title={`Add ${name}`}
             aria-label={`Add ${name}`}
             disabled={saving || selected.length >= 20}
-            onClick={() => add(name)}
+            onClick={() => add(name as Sticker)}
           >
-            <span className="text-2xl">{stickers[name]}</span>
+            <span className="text-2xl">{symbol}</span>
           </button>
         ))}
+        <input
+          hidden
+          type="file"
+          accept="image/*"
+          aria-label="Sticker picture"
+          ref={file}
+          onChange={(e) => {
+            const picture = e.target.files?.[0];
+            e.target.value = "";
+            if (picture) void addPicture(picture);
+          }}
+        />
+        <button
+          className="add-sticker"
+          disabled={saving || selected.length >= 20}
+          onClick={() => file.current?.click()}
+        >
+          <ImagePlus />
+          Your picture
+        </button>
+        {unreadable && (
+          <p role="alert">Could not read the picture. Try a JPG or PNG.</p>
+        )}
         {sticker ? (
           <div className="sticker-tools">
             <label>

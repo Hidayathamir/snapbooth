@@ -50,7 +50,10 @@ async function pack(shot: Shot) {
 type Saved = {
   slots: (Awaited<ReturnType<typeof pack>> | null)[];
   count: number;
-  options: Project["options"];
+  options: Omit<Project["options"], "stickers"> & {
+    // Older drafts have only the names of the corner stickers.
+    stickers: (Sticker | (Omit<Placed, "picture"> & { picture?: Blob }))[];
+  };
   editing: boolean;
   active: number;
   // The single draft of older versions does not have these.
@@ -89,7 +92,11 @@ export async function saveDraft(
 ) {
   const slots: Saved["slots"] = [];
   for (const shot of project.slots) slots.push(shot ? await pack(shot) : null);
-  const { count, options } = project;
+  const { count } = project;
+  const stickers: Saved["options"]["stickers"] = [];
+  for (const { picture, ...rest } of project.options.stickers)
+    stickers.push(picture ? { ...rest, picture: await encode(picture) } : rest);
+  const options = { ...project.options, stickers };
   const saved: Saved = {
     slots,
     count,
@@ -130,10 +137,16 @@ export async function loadDraft(id: string) {
     };
     slots.push(crop(await decode(source), zoom, x, y, background, adjustments));
   }
-  // Older drafts have only the names of the corner stickers.
-  const stickers = (saved.options.stickers as (Placed | Sticker)[]).map(
-    (sticker, i) => (typeof sticker === "string" ? place(sticker, i) : sticker),
-  );
+  const stickers: Placed[] = [];
+  for (const [i, sticker] of saved.options.stickers.entries()) {
+    if (typeof sticker === "string") stickers.push(place(sticker, i));
+    else {
+      const { picture, ...rest } = sticker;
+      stickers.push(
+        picture ? { ...rest, picture: await decode(picture) } : rest,
+      );
+    }
+  }
   return {
     project: {
       slots,

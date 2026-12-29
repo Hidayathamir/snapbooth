@@ -35,7 +35,7 @@ Back to photos keeps the styling. Undo and Redo cover recent photo and
 design changes (up to 20 steps, fewer for large photos). Reset or reload
 clears the working session and history.
 
-Save draft stores one project in this browser at the current site address.
+Save draft stores your project in this browser at the current site address.
 It includes original photos, any hidden fourth slot, crops, backgrounds
 and styling. Anyone using this browser profile can open it. To resume,
 open the same address, select Drafts, and open one. You can keep many
@@ -50,7 +50,7 @@ two photos. There are 26 templates in four groups. You can change:
 - the title, subtitle and colors of a template
 - the layout, photo corners and filter
 - the caption, its font and its colors
-- up to 20 stickers: drag them on the picture, then set size and rotation
+- up to 20 shapes, emoji or your own pictures: drag them on the picture, then set size and rotation
 
 PNG saves the full composition. GIF cycles through individual photos
 with your template, caption, stickers and filter at 850 ms per frame.

@@ -627,6 +627,7 @@ body:has(.viewfinder.expanded) {
   outline-offset: 0;
 }
 .editor .add-sticker {
+  padding: 0 12px;
   display: inline-flex;
   margin: 4px;
   border: 1px solid #ffe8c369;

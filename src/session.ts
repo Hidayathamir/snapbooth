@@ -99,3 +99,25 @@ export function frame(
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
   return crop(canvas);
 }
+
+/** Reads a sticker picture. Transparent areas stay transparent. */
+export async function readSticker(file: Blob) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const [w, h] = [img.naturalWidth, img.naturalHeight];
+    if (!w || !h) throw Error("Empty image");
+    const scale = Math.min(1, 800 / Math.max(w, h));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    const c = canvas.getContext("2d")!;
+    c.imageSmoothingQuality = "high";
+    c.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

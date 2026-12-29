@@ -438,6 +438,36 @@ try {
     );
     const told = (text) =>
       page.getByRole("status").filter({ hasText: text }).waitFor();
+    // An emoji and a half transparent picture, both kept in the draft.
+    await changes(() => click("Add Party face"));
+    await click("Undo");
+    await page.getByLabel("Sticker picture").setInputFiles({
+      name: "sticker.svg",
+      mimeType: "image/svg+xml",
+      buffer: Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="100" height="100" fill="lime"/></svg>`,
+      ),
+    });
+    const picture = page.getByRole("button", { name: "Move Picture 2" });
+    await picture.waitFor();
+    await page.waitForTimeout(100);
+    const [covered, clear] = await page
+      .locator(".print-preview canvas")
+      .evaluate((c) => {
+        const at = (x) =>
+          Array.from(c.getContext("2d").getImageData(x, 110, 1, 1).data);
+        return [at(1100 - 90), at(1100 + 90)];
+      });
+    assert.deepEqual(covered, [0, 255, 0, 255]);
+    assert.notDeepEqual(clear, [0, 255, 0, 255]);
+    const decorated = await image();
+    await page.getByLabel("Sticker picture").setInputFiles({
+      name: "bad.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("not a picture"),
+    });
+    await page.getByText(/Could not read the picture/).waitFor();
+    await page.screenshot({ path: `/tmp/opencode/stk-${width}.png` });
     await click("Save draft");
     await told("Saved “Our own title”.");
     // A second save changes the same draft.
@@ -479,7 +509,8 @@ try {
       "true",
     );
     await page.waitForTimeout(100);
-    assert.equal(await image(), withHeart);
+    assert.notEqual(decorated, withHeart);
+    assert.equal(await image(), decorated);
     assert.equal(
       await page.getByLabel("Title", { exact: true }).inputValue(),
       "Our own title",

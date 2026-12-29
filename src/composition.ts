@@ -53,7 +53,25 @@ export const stickers = {
   Stars: "★",
   Sparkles: "✦",
 };
-export type Sticker = keyof typeof stickers;
+export const emojis = {
+  "Heart eyes": "😍",
+  Laughing: "😂",
+  "Party face": "🥳",
+  Cool: "😎",
+  Kiss: "😘",
+  Crown: "👑",
+  Cake: "🎂",
+  Balloon: "🎈",
+  Confetti: "🎉",
+  Rainbow: "🌈",
+  Sun: "☀️",
+  Rose: "🌹",
+  Cat: "🐱",
+  Dog: "🐶",
+  Fire: "🔥",
+  Camera: "📸",
+};
+export type Sticker = keyof typeof stickers | keyof typeof emojis | "Picture";
 /** The position is a part of the picture size, so it works in all layouts. */
 export type Placed = {
   name: Sticker;
@@ -61,6 +79,8 @@ export type Placed = {
   y: number;
   scale: number;
   angle: number;
+  /** Only for the Picture sticker. */
+  picture?: HTMLCanvasElement;
 };
 export const stickerSize = 150;
 
@@ -274,9 +294,23 @@ export function decorate(
     c.lineWidth = 15;
     c.lineJoin = "round";
     c.strokeStyle = "#fff";
-    c.strokeText(stickers[name], 0, 48);
-    c.fillStyle = inks[name];
-    c.fillText(stickers[name], 0, 48);
+    if (sticker.picture) {
+      const { picture } = sticker;
+      const fit = stickerSize / Math.max(picture.width, picture.height);
+      const [w, h] = [picture.width * fit, picture.height * fit];
+      c.imageSmoothingQuality = "high";
+      c.drawImage(picture, -w / 2, -h / 2, w, h);
+    } else if (name in emojis) {
+      c.font = "118px sans-serif";
+      c.fillStyle = "#000";
+      c.textBaseline = "middle";
+      c.fillText(emojis[name as keyof typeof emojis], 0, 6);
+    } else if (name in stickers) {
+      const shape = name as keyof typeof stickers;
+      c.strokeText(stickers[shape], 0, 48);
+      c.fillStyle = inks[shape];
+      c.fillText(stickers[shape], 0, 48);
+    }
     c.restore();
   }
 }
