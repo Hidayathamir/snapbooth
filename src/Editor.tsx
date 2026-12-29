@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Download } from "lucide-react";
-import { type Border, type Filter } from "./strip";
+import { type Border } from "./strip";
 import {
   compose,
   previews,
@@ -8,7 +8,6 @@ import {
   layouts,
   stickers,
   type Sticker,
-  type Template,
   type Options,
 } from "./composition";
 
@@ -26,21 +25,33 @@ const colors = {
 export default function Editor({
   shots,
   onBack,
+  options,
+  update,
+  saving,
+  lock,
 }: {
+  options: Options;
+  update: (patch: Partial<Options>, group?: string) => void;
+  saving: boolean;
+  lock: (saving: boolean) => void;
   shots: HTMLCanvasElement[];
   onBack: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [template, setTemplate] = useState<Template>("Classic");
-  const [date] = useState(() => new Date());
-  const [thumbs] = useState(() => previews(shots, date));
-  const [layout, setLayout] = useState<Options["layout"]>("Strip");
-  const [caption, setCaption] = useState("");
-  const [selected, setSelected] = useState<Sticker[]>([]);
-  const [filter, choose] = useState<Filter>("Original");
-  const [border, change] = useState<Border>(colors.White);
+  const {
+    template,
+    date,
+    layout,
+    caption,
+    stickers: selected,
+    filter,
+    border,
+  } = options;
+  const thumbs = useMemo(() => previews(shots, date), [shots, date]);
+  function setSelected(stickers: Sticker[]) {
+    update({ stickers });
+  }
   const [failed, report] = useState<"png" | "gif" | null>(null);
-  const [saving, lock] = useState(false);
   useLayoutEffect(() => {
     compose(canvas.current!, shots, {
       template,
@@ -101,7 +112,7 @@ export default function Editor({
             key={name}
             disabled={saving}
             aria-pressed={layout === name}
-            onClick={() => setLayout(name)}
+            onClick={() => update({ layout: name })}
           >
             {name}
           </button>
@@ -113,7 +124,7 @@ export default function Editor({
               key={name}
               disabled={saving}
               aria-pressed={template === name}
-              onClick={() => setTemplate(name)}
+              onClick={() => update({ template: name })}
             >
               <img alt="" src={thumbs[i]} width="36" height="64" />
               {name}
@@ -126,7 +137,7 @@ export default function Editor({
             key={name}
             disabled={saving}
             aria-pressed={filter === name}
-            onClick={() => choose(name)}
+            onClick={() => update({ filter: name })}
           >
             {name}
           </button>
@@ -142,7 +153,7 @@ export default function Editor({
                   aria-label={name}
                   title={name}
                   aria-pressed={border === color}
-                  onClick={() => change(color)}
+                  onClick={() => update({ border: color })}
                   className="swatch"
                 >
                   <span style={{ backgroundColor: color }} />
@@ -155,7 +166,9 @@ export default function Editor({
                 className="size-11 cursor-pointer"
                 disabled={saving}
                 value={border}
-                onChange={(e) => change(e.target.value as Border)}
+                onChange={(e) =>
+                  update({ border: e.target.value as Border }, "border")
+                }
               />
               Custom color
             </label>
@@ -169,7 +182,7 @@ export default function Editor({
           maxLength={65}
           value={caption}
           disabled={saving}
-          onChange={(e) => setCaption(e.target.value)}
+          onChange={(e) => update({ caption: e.target.value }, "caption")}
         />
         <h2>Stickers</h2>
         {(Object.keys(stickers) as Sticker[]).map((name) => (

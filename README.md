@@ -5,7 +5,16 @@ access, or select multiple photos at once. The first replaces the selected
 slot. The rest fill empty slots in order. Use HTTPS outside localhost.
 Choose three or four slots. Select a thumbnail to replace it. Select
 Customize to change the filter and frame, then download the PNG.
-Reset or reload clears your photos. Back to photos resets styling.
+Back to photos keeps the styling. Undo and Redo cover recent photo and
+design changes (up to 20 steps, fewer for large photos). Reset or reload
+clears the working session and history.
+
+Save draft stores one project in this browser at the current site address.
+It includes original photos, any hidden fourth slot, crops, backgrounds
+and styling. Anyone using this browser profile can open it. To resume,
+visit the same address and select Open draft. Save again after changes.
+Delete draft removes the saved copy. Reset also clears the open session
+but does not delete a saved copy. Clearing site data removes the draft.
 
 Drag thumbnails or use the arrows to reorder. Photo adjustments apply
 to the selected photo. Customize shows sample templates using your first

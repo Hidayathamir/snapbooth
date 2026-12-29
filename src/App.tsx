@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Camera as Lens,
@@ -11,6 +11,8 @@ import { crop, frame, neutral, replace, type Shot } from "./session";
 import Camera from "./Camera";
 import Editor from "./Editor";
 import BackgroundPicker from "./BackgroundPicker";
+import { useHistory } from "./history";
+import DraftTools from "./DraftTools";
 
 function Photo({ shot }: { shot: HTMLCanvasElement }) {
   return (
@@ -42,8 +44,13 @@ export default function App() {
   );
 }
 function Booth({ reset }: { reset: () => void }) {
-  const [slots, setSlots] = useState<(Shot | null)[]>([null, null, null, null]);
-  const [count, setCount] = useState(4);
+  const { history, update, separate, step } = useHistory();
+  const { slots, count, options } = history.present;
+  function setSlots(next: (Shot | null)[], group = "") {
+    update({ slots: next }, group);
+  }
+  const [storing, store] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [active, select] = useState(0);
   const [camera, open] = useState(false);
   const [rear, setRear] = useState(false);
@@ -56,7 +63,10 @@ function Booth({ reset }: { reset: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const shots = slots.slice(0, count);
   const [editing, edit] = useState(false);
-  const photos = shots.flatMap((s) => (s ? [s.image] : []));
+  const photos = useMemo(
+    () => slots.slice(0, count).flatMap((s) => (s ? [s.image] : [])),
+    [slots, count],
+  );
   const current = shots[active];
   const [drop, setDrop] = useState<number | null>(null);
   const moved = useRef(false);
@@ -82,6 +92,7 @@ function Booth({ reset }: { reset: () => void }) {
             values,
           ),
         ),
+        "tone",
       );
   }
   const ratio = current
@@ -104,6 +115,7 @@ function Booth({ reset }: { reset: () => void }) {
             current.adjustments,
           ),
         ),
+        "crop",
       );
   }
   const fail = useCallback(() => {
@@ -154,316 +166,379 @@ function Booth({ reset }: { reset: () => void }) {
       lock(false);
     }
   }
-  if (editing) return <Editor shots={photos} onBack={() => edit(false)} />;
+  const disabled = busy || camera || storing || exporting;
+  function navigate(redo: boolean) {
+    const next = step(redo);
+    if (!next) return;
+    const changed = next.slots.findIndex((s, i) => s !== slots[i]);
+    select(Math.min(next.count - 1, changed >= 0 ? changed : active));
+    if (next.slots !== slots || next.count !== count) edit(false);
+    else if (
+      next.options !== options &&
+      next.slots.slice(0, next.count).every(Boolean)
+    )
+      edit(true);
+    report("");
+  }
   return (
-    <section className="booth">
-      <div className="min-w-0">
-        <div className="row">
-          <h2>Photo booth</h2>
-          {current && !camera ? (
-            <button
-              disabled={busy}
-              onClick={() => {
-                report("");
-                open(true);
-              }}
-            >
-              <Lens />
-              Retake photo
-            </button>
-          ) : (
-            <span className="flex items-center gap-2 text-sm">
-              <Timer size={17} />
-              3s timer
-            </span>
-          )}
-        </div>
-        <div className="finder">
-          {camera ? (
-            <Camera
-              key={rear ? "back" : "front"}
-              rear={rear}
-              fallback={fallback}
-              flip={() => {
-                report("");
-                setRear(!rear);
-              }}
-              onShot={save}
-              emptyCount={count - photos.length}
-              onClose={() => open(false)}
-              onError={fail}
-              lock={lock}
-              retake={!!shots[active]}
-            />
-          ) : current ? (
-            <div
-              className="absolute inset-0 touch-none cursor-grab active:cursor-grabbing focus-visible:outline-4 -outline-offset-4"
-              tabIndex={0}
-              aria-label="Drag photo or use arrow keys to move it"
-              onPointerDown={(e) => {
-                if (!e.isPrimary || busy) return;
-                e.currentTarget.setPointerCapture(e.pointerId);
-                drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-              }}
-              onLostPointerCapture={() => {
-                drag.current = null;
-              }}
-              onPointerMove={(e) => {
-                const start = drag.current;
-                if (!start || start.id !== e.pointerId) return;
-                const scale = 1080 / e.currentTarget.clientWidth;
-                adjust(
-                  current.zoom,
-                  current.x + (e.clientX - start.x) * scale,
-                  current.y + (e.clientY - start.y) * scale,
-                );
-                start.x = e.clientX;
-                start.y = e.clientY;
-              }}
-              onKeyDown={(e) => {
-                const dx =
-                  Number(e.key === "ArrowRight") -
-                  Number(e.key === "ArrowLeft");
-                const dy =
-                  Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
-                if (dx || dy) {
-                  e.preventDefault();
-                  adjust(
-                    current.zoom,
-                    current.x + dx * 30,
-                    current.y + dy * 30,
-                  );
-                }
-              }}
-            >
-              <Photo shot={current.image} />
-            </div>
-          ) : (
-            <>
-              <img className="art" src="./camera.svg" alt="" />
-              <button
-                disabled={busy}
-                className="primary relative"
-                onClick={() => {
-                  report("");
-                  open(true);
-                }}
-              >
-                <Lens />
-                Start camera
-              </button>
-            </>
-          )}
-          {!current && (
-            <span className="hud">
-              SHOT {active + 1} / {count}
-            </span>
-          )}
-        </div>
-        {current && !camera && (
-          <div className="mt-3">
-            <p className="text-sm">
-              Drag to move. Choose Fit to show the whole photo.
-            </p>
-            <div className="flex items-center gap-2 flex-wrap">
-              <label className="flex gap-2 items-center flex-1">
-                Zoom
+    <div onPointerDownCapture={separate} onBlurCapture={separate}>
+      <nav className="history-tools" aria-label="Session controls">
+        <button
+          disabled={disabled || !history.past.length}
+          onClick={() => navigate(false)}
+        >
+          Undo
+        </button>
+        <button
+          disabled={disabled || !history.future.length}
+          onClick={() => navigate(true)}
+        >
+          Redo
+        </button>
+        <DraftTools
+          project={history.present}
+          editing={editing}
+          active={active}
+          disabled={disabled}
+          lock={store}
+          restore={(project, index, editor) => {
+            update(project);
+            select(index);
+            edit(editor);
+            report("");
+          }}
+        />
+      </nav>
+      <div inert={storing}>
+        {editing ? (
+          <Editor
+            shots={photos}
+            onBack={() => edit(false)}
+            options={options}
+            update={(patch, group) =>
+              update({ options: { ...options, ...patch } }, group)
+            }
+            saving={exporting}
+            lock={setExporting}
+          />
+        ) : (
+          <section className="booth">
+            <div className="min-w-0">
+              <div className="row">
+                <h2>Photo booth</h2>
+                {current && !camera ? (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      report("");
+                      open(true);
+                    }}
+                  >
+                    <Lens />
+                    Retake photo
+                  </button>
+                ) : (
+                  <span className="flex items-center gap-2 text-sm">
+                    <Timer size={17} />
+                    3s timer
+                  </span>
+                )}
+              </div>
+              <div className="finder">
+                {camera ? (
+                  <Camera
+                    key={rear ? "back" : "front"}
+                    rear={rear}
+                    fallback={fallback}
+                    flip={() => {
+                      report("");
+                      setRear(!rear);
+                    }}
+                    onShot={save}
+                    emptyCount={count - photos.length}
+                    onClose={() => open(false)}
+                    onError={fail}
+                    lock={lock}
+                    retake={!!shots[active]}
+                  />
+                ) : current ? (
+                  <div
+                    className="absolute inset-0 touch-none cursor-grab active:cursor-grabbing focus-visible:outline-4 -outline-offset-4"
+                    tabIndex={0}
+                    aria-label="Drag photo or use arrow keys to move it"
+                    onPointerDown={(e) => {
+                      if (!e.isPrimary || busy) return;
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      drag.current = {
+                        id: e.pointerId,
+                        x: e.clientX,
+                        y: e.clientY,
+                      };
+                    }}
+                    onLostPointerCapture={() => {
+                      drag.current = null;
+                    }}
+                    onPointerMove={(e) => {
+                      const start = drag.current;
+                      if (!start || start.id !== e.pointerId) return;
+                      const scale = 1080 / e.currentTarget.clientWidth;
+                      adjust(
+                        current.zoom,
+                        current.x + (e.clientX - start.x) * scale,
+                        current.y + (e.clientY - start.y) * scale,
+                      );
+                      start.x = e.clientX;
+                      start.y = e.clientY;
+                    }}
+                    onKeyDown={(e) => {
+                      const dx =
+                        Number(e.key === "ArrowRight") -
+                        Number(e.key === "ArrowLeft");
+                      const dy =
+                        Number(e.key === "ArrowDown") -
+                        Number(e.key === "ArrowUp");
+                      if (dx || dy) {
+                        e.preventDefault();
+                        adjust(
+                          current.zoom,
+                          current.x + dx * 30,
+                          current.y + dy * 30,
+                        );
+                      }
+                    }}
+                  >
+                    <Photo shot={current.image} />
+                  </div>
+                ) : (
+                  <>
+                    <img className="art" src="./camera.svg" alt="" />
+                    <button
+                      disabled={busy}
+                      className="primary relative"
+                      onClick={() => {
+                        report("");
+                        open(true);
+                      }}
+                    >
+                      <Lens />
+                      Start camera
+                    </button>
+                  </>
+                )}
+                {!current && (
+                  <span className="hud">
+                    SHOT {active + 1} / {count}
+                  </span>
+                )}
+              </div>
+              {current && !camera && (
+                <div className="mt-3">
+                  <p className="text-sm">
+                    Drag to move. Choose Fit to show the whole photo.
+                  </p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <label className="flex gap-2 items-center flex-1">
+                      Zoom
+                      <input
+                        className="min-w-16 w-full h-11 accent-amber-200"
+                        type="range"
+                        min={fit}
+                        max={3}
+                        step="any"
+                        value={current.zoom}
+                        disabled={busy}
+                        onChange={(e) => {
+                          const zoom = Number(e.target.value);
+                          adjust(
+                            zoom,
+                            (current.x * zoom) / current.zoom,
+                            (current.y * zoom) / current.zoom,
+                          );
+                        }}
+                      />
+                    </label>
+                    <button
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => adjust(fit)}
+                    >
+                      Fit
+                    </button>
+                    <button disabled={busy} onClick={() => adjust(1)}>
+                      Fill
+                    </button>
+                  </div>
+                  <details className="backdrops">
+                    <summary>Photo adjustments</summary>
+                    {(["Brightness", "Contrast", "Saturation"] as const).map(
+                      (key) => (
+                        <label
+                          key={key}
+                          className="grid grid-cols-[6rem_1fr_3rem] gap-2 items-center text-sm"
+                        >
+                          {key}
+                          <input
+                            aria-label={key}
+                            className="min-w-0 w-full h-11 accent-amber-200"
+                            type="range"
+                            min={0}
+                            max={200}
+                            disabled={busy}
+                            value={current.adjustments[key]}
+                            onChange={(e) =>
+                              tune({
+                                ...current.adjustments,
+                                [key]: Number(e.target.value),
+                              })
+                            }
+                          />
+                          {current.adjustments[key]}%
+                        </label>
+                      ),
+                    )}
+                    <button disabled={busy} onClick={() => tune(neutral)}>
+                      Reset adjustments
+                    </button>
+                  </details>
+                </div>
+              )}
+              {current && !camera && (
+                <BackgroundPicker
+                  slots={slots}
+                  active={active}
+                  count={count}
+                  busy={busy}
+                  lock={lock}
+                  report={report}
+                  update={setSlots}
+                />
+              )}
+              {error && (
+                <p role="alert" className="mt-2">
+                  {error}
+                </p>
+              )}
+              <div className="actions">
                 <input
-                  className="min-w-16 w-full h-11 accent-amber-200"
-                  type="range"
-                  min={fit}
-                  max={3}
-                  step="any"
-                  value={current.zoom}
-                  disabled={busy}
+                  hidden
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  ref={input}
                   onChange={(e) => {
-                    const zoom = Number(e.target.value);
-                    adjust(
-                      zoom,
-                      (current.x * zoom) / current.zoom,
-                      (current.y * zoom) / current.zoom,
-                    );
+                    const files = Array.from(e.target.files ?? []);
+                    e.target.value = "";
+                    if (files.length) upload(files);
                   }}
                 />
-              </label>
-              <button
-                className="secondary"
-                disabled={busy}
-                onClick={() => adjust(fit)}
-              >
-                Fit
-              </button>
-              <button disabled={busy} onClick={() => adjust(1)}>
-                Fill
-              </button>
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => input.current?.click()}
+                >
+                  <Upload />
+                  Upload photos
+                </button>
+                <button onClick={reset}>
+                  <RotateCcw />
+                  Reset
+                </button>
+              </div>
             </div>
-            <details className="backdrops">
-              <summary>Photo adjustments</summary>
-              {(["Brightness", "Contrast", "Saturation"] as const).map(
-                (key) => (
-                  <label
-                    key={key}
-                    className="grid grid-cols-[6rem_1fr_3rem] gap-2 items-center text-sm"
-                  >
-                    {key}
-                    <input
-                      aria-label={key}
-                      className="min-w-0 w-full h-11 accent-amber-200"
-                      type="range"
-                      min={0}
-                      max={200}
+            <aside>
+              <div className="row">
+                <h2>Your strip</h2>
+                <div className="switch">
+                  {[3, 4].map((n) => (
+                    <button
+                      key={n}
                       disabled={busy}
-                      value={current.adjustments[key]}
-                      onChange={(e) =>
-                        tune({
-                          ...current.adjustments,
-                          [key]: Number(e.target.value),
-                        })
+                      aria-label={`${n} photos`}
+                      aria-pressed={n === count}
+                      onClick={() => {
+                        if (n !== count) update({ count: n });
+                        select(Math.min(active, n - 1));
+                      }}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="paper">
+                {shots.map((shot, i) => (
+                  <button
+                    disabled={busy}
+                    key={i}
+                    aria-label={`Photo ${i + 1}${shot ? ", replace" : ""}`}
+                    aria-pressed={active === i}
+                    data-index={i}
+                    data-drop={drop === i}
+                    onPointerDown={(e) => {
+                      moved.current = false;
+                      if (!camera && shot && e.isPrimary)
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                    }}
+                    onPointerMove={(e) => {
+                      if (!e.currentTarget.hasPointerCapture(e.pointerId))
+                        return;
+                      const target = document
+                        .elementFromPoint(e.clientX, e.clientY)
+                        ?.closest<HTMLElement>("[data-index]");
+                      setDrop(target ? Number(target.dataset.index) : null);
+                    }}
+                    onPointerUp={(e) => {
+                      if (drop !== null && drop !== i) {
+                        moved.current = true;
+                        move(i, drop);
+                        e.currentTarget.blur();
                       }
-                    />
-                    {current.adjustments[key]}%
-                  </label>
-                ),
+                      setDrop(null);
+                    }}
+                    onPointerCancel={() => setDrop(null)}
+                    onClick={(event) => {
+                      if (event.detail && moved.current) return;
+                      open(false);
+                      select(i);
+                    }}
+                  >
+                    {shot ? <Photo shot={shot.image} /> : i + 1}
+                  </button>
+                ))}
+              </div>
+              {current && !camera && photos.length > 1 && (
+                <div className="order-tools">
+                  <span>Drag to reorder</span>
+                  <button
+                    aria-label="Move earlier"
+                    disabled={active === 0 || busy}
+                    onClick={() => move(active, active - 1)}
+                  >
+                    ←
+                  </button>
+                  <button
+                    aria-label="Move later"
+                    disabled={active === count - 1 || busy}
+                    onClick={() => move(active, active + 1)}
+                  >
+                    →
+                  </button>
+                </div>
               )}
-              <button disabled={busy} onClick={() => tune(neutral)}>
-                Reset adjustments
-              </button>
-            </details>
-          </div>
-        )}
-        {current && !camera && (
-          <BackgroundPicker
-            slots={slots}
-            active={active}
-            count={count}
-            busy={busy}
-            lock={lock}
-            report={report}
-            update={setSlots}
-          />
-        )}
-        {error && (
-          <p role="alert" className="mt-2">
-            {error}
-          </p>
-        )}
-        <div className="actions">
-          <input
-            hidden
-            type="file"
-            multiple
-            accept="image/*"
-            ref={input}
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? []);
-              e.target.value = "";
-              if (files.length) upload(files);
-            }}
-          />
-          <button
-            className="secondary"
-            disabled={busy}
-            onClick={() => input.current?.click()}
-          >
-            <Upload />
-            Upload photos
-          </button>
-          <button onClick={reset}>
-            <RotateCcw />
-            Reset
-          </button>
-        </div>
-      </div>
-      <aside>
-        <div className="row">
-          <h2>Your strip</h2>
-          <div className="switch">
-            {[3, 4].map((n) => (
               <button
-                key={n}
-                disabled={busy}
-                aria-label={`${n} photos`}
-                aria-pressed={n === count}
+                className="primary w-full"
+                disabled={photos.length < count || busy}
                 onClick={() => {
-                  setCount(n);
-                  select(Math.min(active, n - 1));
+                  open(false);
+                  edit(true);
                 }}
               >
-                {n}
+                Customize <ArrowRight />
               </button>
-            ))}
-          </div>
-        </div>
-        <div className="paper">
-          {shots.map((shot, i) => (
-            <button
-              disabled={busy}
-              key={i}
-              aria-label={`Photo ${i + 1}${shot ? ", replace" : ""}`}
-              aria-pressed={active === i}
-              data-index={i}
-              data-drop={drop === i}
-              onPointerDown={(e) => {
-                moved.current = false;
-                if (!camera && shot && e.isPrimary)
-                  e.currentTarget.setPointerCapture(e.pointerId);
-              }}
-              onPointerMove={(e) => {
-                if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-                const target = document
-                  .elementFromPoint(e.clientX, e.clientY)
-                  ?.closest<HTMLElement>("[data-index]");
-                setDrop(target ? Number(target.dataset.index) : null);
-              }}
-              onPointerUp={(e) => {
-                if (drop !== null && drop !== i) {
-                  moved.current = true;
-                  move(i, drop);
-                  e.currentTarget.blur();
-                }
-                setDrop(null);
-              }}
-              onPointerCancel={() => setDrop(null)}
-              onClick={(event) => {
-                if (event.detail && moved.current) return;
-                open(false);
-                select(i);
-              }}
-            >
-              {shot ? <Photo shot={shot.image} /> : i + 1}
-            </button>
-          ))}
-        </div>
-        {current && !camera && photos.length > 1 && (
-          <div className="order-tools">
-            <span>Drag to reorder</span>
-            <button
-              aria-label="Move earlier"
-              disabled={active === 0 || busy}
-              onClick={() => move(active, active - 1)}
-            >
-              ←
-            </button>
-            <button
-              aria-label="Move later"
-              disabled={active === count - 1 || busy}
-              onClick={() => move(active, active + 1)}
-            >
-              →
-            </button>
-          </div>
+            </aside>
+          </section>
         )}
-        <button
-          className="primary w-full"
-          disabled={photos.length < count || busy}
-          onClick={() => {
-            open(false);
-            edit(true);
-          }}
-        >
-          Customize <ArrowRight />
-        </button>
-      </aside>
-    </section>
+      </div>
+    </div>
   );
 }

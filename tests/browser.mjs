@@ -210,6 +210,37 @@ try {
       );
       await click("Back to photos");
     }
+    await click("Customize");
+    await click("Love Letter");
+    await page.getByLabel("Caption").fill("Family day");
+    await click("Undo");
+    assert.equal(await page.getByLabel("Caption").inputValue(), "");
+    await click("Redo");
+    assert.equal(await page.getByLabel("Caption").inputValue(), "Family day");
+    page.on("dialog", (dialog) => dialog.accept());
+    await click("Save draft");
+    await page.getByText("Draft saved in this browser.").waitFor();
+    await page.reload();
+    await click("Open draft");
+    assert.equal(await page.getByLabel("Caption").inputValue(), "Family day");
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Love Letter" })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    await click("Delete draft");
+    await page.getByText("Saved draft deleted.").waitFor();
+    await click("Back to photos");
+    await click("Photo 1, replace");
+    await page.getByText("Photo adjustments").click();
+    await page.getByLabel("Brightness").fill("0");
+    await click("Undo");
+    assert.deepEqual(await sample(), [255, 0, 0, 255]);
+    await click("Redo");
+    assert.deepEqual(await sample(), [0, 0, 0, 255]);
+    await click("Reset adjustments");
+    assert(await page.getByRole("button", { name: "Redo" }).isDisabled());
     await page.reload();
     await page.locator(".finder").waitFor();
     assert.equal(await page.locator("canvas").count(), 0);
