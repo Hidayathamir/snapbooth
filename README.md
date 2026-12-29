@@ -22,6 +22,11 @@ two photos. Select a layout, add a caption, and toggle corner stickers.
 PNG saves the full composition. GIF cycles through individual photos
 with your template, caption, stickers and filter at 850 ms per frame.
 
+Select Share via WhatsApp to open the device share menu with the finished
+PNG. Choose WhatsApp and a recipient, then confirm in WhatsApp. This needs
+a secure browser context and file sharing support. If WhatsApp is missing,
+download the PNG and attach it to a chat. No public photo link is created.
+
 In Customize, open Print layout. Choose 4R (4 × 6 inches), 5R (5 × 7
 inches), or A4. Preview one, two, or four copies with optional cut marks.
 Download the PDF and print at actual size on matching paper. Snapbooth

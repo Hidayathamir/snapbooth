@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, Share2 } from "lucide-react";
 import PrintPanel from "./PrintPanel";
 import { type Border } from "./strip";
 import {
@@ -53,6 +53,36 @@ export default function Editor({
     update({ stickers });
   }
   const [failed, report] = useState<"png" | "gif" | null>(null);
+  const [shareError, setShareError] = useState(false);
+  function png() {
+    return new Promise<Blob>((resolve, reject) =>
+      canvas.current!.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(Error("Encoding failed"))),
+        "image/png",
+      ),
+    );
+  }
+  async function share() {
+    lock(true);
+    setShareError(false);
+    report(null);
+    try {
+      const file = new File([await png()], `snapbooth-${Date.now()}.png`, {
+        type: "image/png",
+      });
+      const data = { files: [file] };
+      if (!navigator.share || !navigator.canShare?.(data)) {
+        setShareError(true);
+        return;
+      }
+      await navigator.share(data);
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError"))
+        setShareError(true);
+    } finally {
+      lock(false);
+    }
+  }
   useLayoutEffect(() => {
     compose(canvas.current!, shots, {
       template,
@@ -80,10 +110,7 @@ export default function Editor({
               caption,
               stickers: selected,
             })
-          : await new Promise<Blob | null>((resolve) =>
-              canvas.current!.toBlob(resolve, "image/png"),
-            );
-      if (!blob) throw Error("Encoding failed");
+          : await png();
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
       const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -225,6 +252,23 @@ export default function Editor({
           GIFs loop through the photos one at a time.
         </p>
         {failed && <p role="alert">Could not save the strip. Try again.</p>}
+        <button
+          className="secondary mt-4 w-full"
+          disabled={saving}
+          onClick={share}
+        >
+          <Share2 /> Share via WhatsApp
+        </button>
+        {shareError ? (
+          <p role="status" className="text-sm mt-2">
+            File sharing is unavailable. Tap Download PNG, then attach the saved
+            image in WhatsApp.
+          </p>
+        ) : (
+          <p className="text-sm mt-2">
+            Choose WhatsApp in the share menu to send the finished PNG.
+          </p>
+        )}
         <PrintPanel source={canvas} saving={saving} lock={lock} />
       </div>
     </section>

@@ -203,6 +203,48 @@ try {
       const data = await readFile(await download.path());
       assert.equal(data.readUInt32BE(16), 1200);
       assert.equal(data.readUInt32BE(20), count === 3 ? 2630 : 3480);
+      await page.evaluate(() => {
+        delete window.shared;
+        navigator.canShare = () => false;
+        navigator.share = async ({ files }) => {
+          const [file] = files;
+          const bitmap = await createImageBitmap(file);
+          window.shared = [
+            files.length,
+            file.type,
+            bitmap.width,
+            bitmap.height,
+          ];
+          bitmap.close();
+        };
+      });
+      await click("Share via WhatsApp");
+      await page.getByText(/File sharing is unavailable/).waitFor();
+      assert.equal(await page.evaluate(() => window.shared), undefined);
+      await page.evaluate(() => {
+        navigator.canShare = () => true;
+      });
+      await click("Share via WhatsApp");
+      await page.waitForFunction(() => !!window.shared);
+      assert.deepEqual(await page.evaluate(() => window.shared), [
+        1,
+        "image/png",
+        1200,
+        count === 3 ? 2630 : 3480,
+      ]);
+      await page.evaluate(() => {
+        navigator.share = async () => {
+          throw new DOMException("Cancelled", "AbortError");
+        };
+      });
+      await click("Share via WhatsApp");
+      await page.waitForFunction(
+        () => !document.querySelector(".editor button").disabled,
+      );
+      assert.equal(
+        await page.getByText(/File sharing is unavailable/).count(),
+        0,
+      );
       await page.getByText("Print layout", { exact: true }).click();
       await page
         .getByLabel("Paper size")
