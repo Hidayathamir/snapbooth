@@ -47,10 +47,16 @@ export default function Viewfinder({
         (event.shiftKey ? last : first).focus();
       }
     }
+    function back(event: Event) {
+      event.preventDefault();
+      exit();
+    }
     button.current?.focus();
+    document.addEventListener("appback", back);
     document.addEventListener("fullscreenchange", change);
     document.addEventListener("keydown", key);
     return () => {
+      document.removeEventListener("appback", back);
       document.removeEventListener("fullscreenchange", change);
       document.removeEventListener("keydown", key);
     };

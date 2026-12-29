@@ -10,6 +10,9 @@ It bundles the local `dist` folder, including the background model. It does
 not connect to the Wi-Fi preview server. Browser and app drafts are separate.
 The app saves PNG and GIF files to Pictures/Snapbooth and PDF files to
 Download/Snapbooth. Android 9 and older ask you to select a folder.
+The Back button closes one screen at a time. On the main screen, it moves the
+app to the background. Android can still close background apps, so save a draft
+if you want to continue later.
 The camera works offline after you allow camera access. Test on an emulator
 with `-gpu host`, open the app, then run `node tests/android.mjs`. Software
 rendering crashed emulator 36.4.9 during live video.

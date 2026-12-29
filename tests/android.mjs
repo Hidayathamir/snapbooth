@@ -84,8 +84,18 @@ try {
   await click("Full screen");
   await new Promise((resolve) => setTimeout(resolve, 1500));
   assert.equal(await page.locator(".viewfinder.expanded").count(), 1);
-  await click("Exit full screen");
+  const back = () => shell("input keyevent BACK");
+  await back();
   await page.locator(".viewfinder:not(.expanded)").waitFor();
+  assert.equal(await page.locator("video").count(), 1);
+  // Back during the countdown closes the camera and takes no photo.
+  await click("Take photo");
+  await back();
+  await page.locator("video").waitFor({ state: "detached" });
+  await new Promise((resolve) => setTimeout(resolve, 4000));
+  assert.equal(await page.locator(".paper canvas").count(), 0);
+  await click("Start camera");
+  await live();
   await click("Take photo");
   await page.locator(".paper canvas").first().waitFor();
   await click("Use back");
@@ -148,6 +158,26 @@ try {
   await shell("input keyevent BACK");
   assert.equal(await page.getByText(/File sharing is unavailable/).count(), 0);
   console.log("Android: share menu opened with the PNG");
+
+  const focused = async (pattern) => {
+    for (let i = 0; i < 20; i++) {
+      const window = await shell("dumpsys window");
+      if (pattern.test(window.match(/mCurrentFocus=.*/)?.[0])) return;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    assert.fail(`Window not focused: ${pattern}`);
+  };
+  await focused(/com\.snapbooth\.app/);
+  await back();
+  await page.locator(".booth").waitFor({ state: "attached" });
+  assert.equal(await page.locator(".paper canvas").count(), 4);
+  await focused(/com\.snapbooth\.app/);
+  await back();
+  await focused(/launcher/i);
+  await shell("am start -W -n com.snapbooth.app/.MainActivity");
+  await focused(/com\.snapbooth\.app/);
+  assert.equal(await page.locator(".paper canvas").count(), 4);
+  console.log("Android: Back steps out of each screen and keeps the photos");
 } finally {
   await Promise.all(devices.map((device) => device.close()));
 }

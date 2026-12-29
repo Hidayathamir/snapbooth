@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Camera as Lens,
@@ -169,6 +169,22 @@ function Booth({ reset }: { reset: () => void }) {
     }
   }
   const disabled = busy || camera || storing || exporting;
+  // The Android Back button. Full screen handles it first, on the document.
+  useEffect(() => {
+    function back(event: Event) {
+      if (event.defaultPrevented) return;
+      if (camera) {
+        open(false);
+        lock(false);
+      } else if (!busy && !storing && !exporting) {
+        if (!editing) return;
+        edit(false);
+      }
+      event.preventDefault();
+    }
+    window.addEventListener("appback", back);
+    return () => window.removeEventListener("appback", back);
+  }, [camera, busy, storing, exporting, editing]);
   function navigate(redo: boolean) {
     const next = step(redo);
     if (!next) return;
