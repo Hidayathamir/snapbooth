@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "android:sync": "npm run build && cap sync android",
+    "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
     "prepare:vision": "node scripts/vision.mjs",
     "predev": "npm run prepare:vision",
     "prebuild": "npm run prepare:vision",
@@ -14,6 +16,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/core": "^8.7.2",
     "@mediapipe/tasks-vision": "^1.5.0",
     "gifenc": "^1.0.3",
     "jspdf": "^4.2.1",
@@ -21,6 +25,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
     "@fontsource-variable/space-grotesk": "^6.0.1",
     "@fontsource/lobster": "^6.0.1",
     "@tailwindcss/vite": "^4.3.5",

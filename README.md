@@ -1,5 +1,17 @@
 # Snapbooth
 
+## Android
+
+Use JDK 21, Android SDK platform 36 and the Gradle wrapper in `android`.
+Set `JAVA_HOME` and `ANDROID_HOME` and run `npm ci` then `npm run android:debug`
+on Linux. For Android Studio, run `npm run android:sync` and open `android/`.
+The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`.
+It bundles the local `dist` folder, including the background model. It does
+not connect to the Wi-Fi preview server. Browser and app drafts are separate.
+Rebuild after changing web code. Keep the same signing key for updates.
+
+## Browser
+
 Run `npm ci` and `npm run dev`. Open the local URL and allow camera
 access, or select multiple photos at once. The first replaces the selected
 slot. The rest fill empty slots in order. Use HTTPS outside localhost.
