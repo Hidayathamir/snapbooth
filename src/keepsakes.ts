@@ -1,4 +1,4 @@
-import { fit, type Look } from "./look";
+import { fit, photo, type Look } from "./look";
 
 export const keepsakes = {
   "Family Album": ["#f8edce", "#354c3c", "Our Family", "TOGETHER AT HOME"],
@@ -22,7 +22,7 @@ export function drawKeepsake(
   count: number,
   date: Date,
   name: Keepsake,
-  { paper, ink, title, subtitle }: Look,
+  { paper, ink, title, subtitle, radius }: Look,
 ) {
   const footer = 340 + count * 800;
   canvas.width = 1200;
@@ -248,8 +248,10 @@ export function drawKeepsake(
   for (let i = 0; i < count; i++) {
     const y = 340 + i * 800;
     c.fillStyle = name === "Anniversary" ? ink : "#fff";
-    c.fillRect(86, y - 14, 1028, 778);
-    c.drawImage(photos, 60, 60 + i * 850, 1080, 810, 100, y, 1000, 750);
+    c.beginPath();
+    c.roundRect(86, y - 14, 1028, 778, radius && radius + 14);
+    c.fill();
+    photo(c, photos, i, 100, y, 1000, 750, radius);
     if (name === "Family Album") {
       for (const x of [132, 1068]) {
         c.save();

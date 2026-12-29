@@ -166,6 +166,18 @@ try {
       assert.deepEqual(await pixel(0), [151, 230, 200, 255]);
       await page.locator("input[type=color]").fill("#123456");
       assert.deepEqual(await pixel(0), [18, 52, 86, 255]);
+      // The border color shows at the corners of round photos.
+      const corner = () =>
+        page
+          .locator("canvas")
+          .evaluate((c) =>
+            Array.from(c.getContext("2d").getImageData(62, 62, 1, 1).data),
+          );
+      assert.deepEqual(await corner(), [255, 0, 0, 255]);
+      await click("Extra round");
+      assert.deepEqual(await corner(), [18, 52, 86, 255]);
+      assert.deepEqual(await pixel(100), [255, 0, 0, 255]);
+      await click("Square");
       await click("Theater Ticket");
       assert.deepEqual(await pixel(0), [248, 237, 226, 255]);
       assert.equal(
@@ -352,6 +364,14 @@ try {
       page.getByLabel("Caption background color").fill("#203040"),
     );
     await changes(() => page.getByLabel("Caption text color").fill("#fff0aa"));
+    for (const name of ["Rounded", "Extra round"])
+      await changes(() => click(name));
+    for (const layout of ["Grid", "Polaroid", "Horizontal"]) {
+      await click(layout);
+      await changes(() => click("Square"));
+      await changes(() => click("Rounded"));
+    }
+    await click("Strip");
     const bare = await image();
     await changes(() => click("Add Hearts"));
     await changes(() => click("Add Stars"));

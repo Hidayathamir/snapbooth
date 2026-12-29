@@ -20,6 +20,7 @@ import {
   type Options,
 } from "./composition";
 import { fonts, loadFonts, type Font } from "./fonts";
+import { corners as shapes, type Corners } from "./look";
 
 const colors = {
   White: "#ffffff",
@@ -60,6 +61,7 @@ export default function Editor({
     subtitle,
     paper,
     ink,
+    corners,
   } = options;
   // Draw again when the fonts for the current text are ready.
   const [ready, setReady] = useState("");
@@ -134,6 +136,7 @@ export default function Editor({
       subtitle,
       paper,
       ink,
+      corners,
     });
     base.current = drawn;
     return () => {
@@ -150,6 +153,7 @@ export default function Editor({
     subtitle,
     paper,
     ink,
+    corners,
     ready,
   ]);
   // Moving a sticker redraws only this layer.
@@ -282,6 +286,17 @@ export default function Editor({
             </div>
           </>
         )}
+        <h2>Photo corners</h2>
+        {(Object.keys(shapes) as Corners[]).map((name) => (
+          <button
+            key={name}
+            disabled={saving}
+            aria-pressed={(corners ?? "Square") === name}
+            onClick={() => update({ corners: name })}
+          >
+            {name}
+          </button>
+        ))}
         <h2>Filter</h2>
         {(["Original", "Monochrome", "Warm"] as const).map((name) => (
           <button

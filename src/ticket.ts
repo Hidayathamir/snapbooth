@@ -1,11 +1,11 @@
-import { fit, type Look } from "./look";
+import { fit, photo, type Look } from "./look";
 
 export function ticket(
   canvas: HTMLCanvasElement,
   photos: HTMLCanvasElement,
   count: number,
   date: Date,
-  { paper, ink, title, subtitle }: Look,
+  { paper, ink, title, subtitle, radius }: Look,
 ) {
   canvas.width = 1200;
   const footer = 480 + count * 762;
@@ -31,9 +31,11 @@ export function ticket(
   print("LIVE  ·  LAUGH  ·  LOVE", 408, "bold 23px monospace");
   for (let i = 0; i < count; i++) {
     const y = 480 + i * 762;
-    ctx.drawImage(photos, 60, 60 + 850 * i, 1080, 810, 120, y, 960, 720);
+    photo(ctx, photos, i, 120, y, 960, 720, radius);
     ctx.lineWidth = 4;
-    ctx.strokeRect(120, y, 960, 720);
+    ctx.beginPath();
+    ctx.roundRect(120, y, 960, 720, radius);
+    ctx.stroke();
   }
   ctx.translate(0, footer);
   ctx.setLineDash([12, 12]);

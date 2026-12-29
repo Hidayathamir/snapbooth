@@ -1,7 +1,7 @@
 import { paint, type Border, type Filter } from "./strip";
 import { ticket } from "./ticket";
 import { keepsakes, drawKeepsake, type Keepsake } from "./keepsakes";
-import { fit, type Look } from "./look";
+import { corners, fit, photo, type Corners, type Look } from "./look";
 import { fonts, type Font } from "./fonts";
 
 export type Template = "Classic" | "Theater Ticket" | Keepsake;
@@ -71,16 +71,17 @@ export type Options = {
   paper?: string;
   ink?: string;
   font?: Font;
+  corners?: Corners;
   captionColor?: string;
   captionPaper?: string;
 };
 export const captionColors = { text: "#531b20", paper: "#fff2da" };
 type Themed = Pick<
   Options,
-  "template" | "date" | "title" | "subtitle" | "paper" | "ink"
+  "template" | "date" | "title" | "subtitle" | "paper" | "ink" | "corners"
 >;
 
-export function defaults(template: Exclude<Template, "Classic">): Look {
+export function defaults(template: Exclude<Template, "Classic">) {
   const [paper, ink, title, subtitle] =
     template === "Theater Ticket"
       ? ["#f8ede2", "#98212d", "THEATER TICKET", "Admit One · Snapbooth Cinema"]
@@ -88,13 +89,16 @@ export function defaults(template: Exclude<Template, "Classic">): Look {
   return { paper, ink, title, subtitle };
 }
 
-function look(options: Themed & { template: Exclude<Template, "Classic"> }) {
+function look(
+  options: Themed & { template: Exclude<Template, "Classic"> },
+): Look {
   const base = defaults(options.template);
   return {
     paper: options.paper ?? base.paper,
     ink: options.ink ?? base.ink,
     title: options.title?.trim() || base.title,
     subtitle: options.subtitle?.trim() || base.subtitle,
+    radius: corners[options.corners ?? "Square"],
   };
 }
 
@@ -153,6 +157,7 @@ function collage(
       tail,
     );
   }
+  const radius = corners[options.corners ?? "Square"];
   for (let i = 0; i < count; i++) {
     const center = !row && count === 3 && i === 2;
     const x = center ? width / 2 : 600 + (i % cols) * 1120;
@@ -167,13 +172,12 @@ function collage(
       c.fillStyle = "white";
       c.fillRect(-520, -462, 1040, 924);
       c.shadowColor = "transparent";
-      c.drawImage(photos, 60, 60 + i * 850, 1080, 810, -485, -427, 970, 728);
+      photo(c, photos, i, -485, -427, 970, 728, radius);
       c.fillStyle = "#422822";
       c.textAlign = "center";
       c.font = "52px Lobster, cursive";
       c.fillText(`No. ${i + 1}`, 0, 404);
-    } else
-      c.drawImage(photos, 60, 60 + i * 850, 1080, 810, -540, -405, 1080, 810);
+    } else photo(c, photos, i, -540, -405, 1080, 810, radius);
     c.restore();
   }
   return canvas;
@@ -185,7 +189,10 @@ export function layer(
   options: Omit<Options, "caption" | "stickers">,
 ) {
   const photos = document.createElement("canvas");
-  paint(photos, shots, options.border, options.filter);
+  // The other layouts and templates cut the corners when they copy a photo.
+  const plain = options.layout === "Strip" && options.template === "Classic";
+  const radius = plain ? corners[options.corners ?? "Square"] : 0;
+  paint(photos, shots, options.border, options.filter, radius);
   let base = photos;
   if (options.layout !== "Strip") base = collage(photos, shots.length, options);
   else if (options.template !== "Classic") {
