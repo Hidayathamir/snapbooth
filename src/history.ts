@@ -6,6 +6,8 @@ export type Project = {
   slots: (Shot | null)[];
   count: number;
   options: Options;
+  /** The saved draft that this session belongs to. */
+  draft?: string;
 };
 export function initial(): Project {
   return {
@@ -79,5 +81,17 @@ export function useHistory() {
     );
     return next;
   }
-  return { history, update, separate, step };
+  /** Connects the session to a saved draft, without an undo step. */
+  function tag(draft: string) {
+    set((h) => {
+      const old = h.present.draft;
+      const mark = (p: Project) => (p.draft === old ? { ...p, draft } : p);
+      return {
+        past: h.past.map(mark),
+        present: mark(h.present),
+        future: h.future.map(mark),
+      };
+    });
+  }
+  return { history, update, separate, step, tag };
 }

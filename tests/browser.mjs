@@ -431,11 +431,43 @@ try {
     await changes(() => click("Remove sticker"));
     assert.equal(await image(), bare);
     await click("Undo");
-    page.on("dialog", (dialog) => dialog.accept());
+    page.on("dialog", (dialog) =>
+      dialog.type() === "prompt"
+        ? dialog.accept("Family album")
+        : dialog.accept(),
+    );
+    const told = (text) =>
+      page.getByRole("status").filter({ hasText: text }).waitFor();
     await click("Save draft");
-    await page.getByText("Draft saved in this browser.").waitFor();
+    await told("Saved “Our own title”.");
+    // A second save changes the same draft.
+    await click("Save draft");
+    await told("Saved changes to “Our own title”.");
+    await click("Drafts (1)");
+    await click("Rename Our own title");
+    await told("Renamed to “Family album”.");
+    await page.getByLabel("Title", { exact: true }).fill("Second");
+    await click("Save as new");
+    await told("Saved “Second”.");
+    assert.equal(await page.locator(".drafts li").count(), 2);
+    assert.equal(await page.locator(".drafts img").count(), 2);
+    await page.screenshot({ path: `/tmp/opencode/dr-${width}.png` });
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     await page.reload();
-    await click("Open draft");
+    await click("Drafts (2)");
+    await click("Open Second");
+    await told("Opened “Second”");
+    assert.equal(
+      await page.getByLabel("Title", { exact: true }).inputValue(),
+      "Second",
+    );
+    await click("Drafts (2)");
+    await click("Open Family album");
+    await told("Opened “Family album”");
     assert.equal(
       await page.getByLabel("Caption", { exact: true }).inputValue(),
       "Family day",
@@ -461,8 +493,12 @@ try {
           open.onsuccess = () => {
             const tx = open.result.transaction("drafts", "readwrite");
             const table = tx.objectStore("drafts");
-            table.get("current").onsuccess = ({ target }) => {
-              const old = target.result;
+            table.openCursor().onsuccess = ({ target }) => {
+              const old = target.result.value;
+              delete old.name;
+              delete old.savedAt;
+              delete old.thumb;
+              table.clear();
               old.options.stickers = ["Hearts", "Stars"];
               table.put(old, "current");
             };
@@ -473,10 +509,14 @@ try {
           };
         }),
     );
-    await click("Open draft");
+    await page.reload();
+    await click("Drafts (1)");
+    await click("Open Saved draft");
     await page.getByRole("button", { name: "Move Stars 2" }).waitFor();
-    await click("Delete draft");
-    await page.getByText("Saved draft deleted.").waitFor();
+    await click("Drafts (1)");
+    await click("Delete Saved draft");
+    await told("Deleted “Saved draft”.");
+    assert.equal(await page.locator(".drafts").count(), 0);
     await click("Back to photos");
     await click("Photo 1, replace");
     await page.getByText("Photo adjustments").click();

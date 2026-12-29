@@ -1,6 +1,6 @@
 import { crop, type Shot } from "./session";
 import type { Project } from "./history";
-import { place, type Placed, type Sticker } from "./composition";
+import { compose, place, type Placed, type Sticker } from "./composition";
 
 async function store<T>(
   mode: IDBTransactionMode,
@@ -53,16 +53,54 @@ type Saved = {
   options: Project["options"];
   editing: boolean;
   active: number;
+  // The single draft of older versions does not have these.
+  name?: string;
+  savedAt?: number;
+  thumb?: string;
 };
+export type Draft = {
+  id: string;
+  name: string;
+  savedAt: number;
+  thumb?: string;
+};
+function preview({ slots, count, options }: Project) {
+  const shots = slots.slice(0, count).flatMap((s) => (s ? [s.image] : []));
+  const full = document.createElement("canvas"),
+    small = document.createElement("canvas");
+  if (shots.length === count) compose(full, shots, options);
+  const source = shots.length === count ? full : shots[0];
+  if (!source) return;
+  const scale = Math.min(1, 200 / Math.max(source.width, source.height));
+  small.width = Math.max(1, Math.round(source.width * scale));
+  small.height = Math.max(1, Math.round(source.height * scale));
+  const c = small.getContext("2d")!;
+  c.imageSmoothingQuality = "high";
+  c.drawImage(source, 0, 0, small.width, small.height);
+  full.width = 0;
+  return small.toDataURL("image/jpeg", 0.85);
+}
 export async function saveDraft(
+  id: string,
+  name: string,
   project: Project,
   active: number,
   editing: boolean,
 ) {
   const slots: Saved["slots"] = [];
   for (const shot of project.slots) slots.push(shot ? await pack(shot) : null);
-  const saved: Saved = { ...project, slots, editing, active };
-  await store("readwrite", (table) => table.put(saved, "current"));
+  const { count, options } = project;
+  const saved: Saved = {
+    slots,
+    count,
+    options,
+    editing,
+    active,
+    name,
+    savedAt: Date.now(),
+    thumb: preview(project),
+  };
+  await store("readwrite", (table) => table.put(saved, id));
 }
 async function decode(blob: Blob) {
   const bitmap = await createImageBitmap(blob);
@@ -73,9 +111,9 @@ async function decode(blob: Blob) {
   bitmap.close();
   return canvas;
 }
-export async function loadDraft() {
+export async function loadDraft(id: string) {
   const saved: Saved | undefined = await store("readonly", (table) =>
-    table.get("current"),
+    table.get(id),
   );
   if (!saved) throw Error("Missing draft");
   const slots: Project["slots"] = [];
@@ -99,6 +137,7 @@ export async function loadDraft() {
   return {
     project: {
       slots,
+      draft: id,
       count: saved.count,
       options: { ...saved.options, stickers },
     },
@@ -106,7 +145,33 @@ export async function loadDraft() {
     editing: saved.editing,
   };
 }
-export const hasDraft = () =>
-  store("readonly", (table) => table.count("current"));
-export const deleteDraft = () =>
-  store("readwrite", (table) => table.delete("current"));
+/** Returns the newest draft first. */
+export async function listDrafts() {
+  const drafts: Draft[] = [];
+  await store("readonly", (table) => {
+    const request = table.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const {
+        name = "Saved draft",
+        savedAt = 0,
+        thumb,
+      } = cursor.value as Saved;
+      drafts.push({ id: String(cursor.key), name, savedAt, thumb });
+      cursor.continue();
+    };
+    return request;
+  });
+  return drafts.sort((a, b) => b.savedAt - a.savedAt);
+}
+export const renameDraft = (id: string, name: string) =>
+  store("readwrite", (table) => {
+    const request: IDBRequest<Saved> = table.get(id);
+    request.onsuccess = () => {
+      if (request.result) table.put({ ...request.result, name }, id);
+    };
+    return request;
+  });
+export const deleteDraft = (id: string) =>
+  store("readwrite", (table) => table.delete(id));

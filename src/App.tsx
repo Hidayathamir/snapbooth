@@ -45,7 +45,7 @@ export default function App() {
   );
 }
 function Booth({ reset }: { reset: () => void }) {
-  const { history, update, separate, step } = useHistory();
+  const { history, update, separate, step, tag } = useHistory();
   const { slots, count, options } = history.present;
   function setSlots(next: (Shot | null)[], group = "") {
     update({ slots: next }, group);
@@ -219,6 +219,7 @@ function Booth({ reset }: { reset: () => void }) {
           active={active}
           disabled={disabled}
           lock={store}
+          tag={tag}
           restore={(project, index, editor) => {
             update(project);
             select(index);

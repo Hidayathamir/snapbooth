@@ -655,3 +655,50 @@ body:has(.viewfinder.expanded) {
     max-height: 50vh;
   }
 }
+.drafts {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 10px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid #ffe8c34d;
+  border-radius: 16px;
+}
+.drafts li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 12px;
+  background: #2b0b0c80;
+}
+.drafts li[aria-current] {
+  outline: 2px solid #ffcc80;
+}
+.drafts img {
+  max-width: 64px;
+  max-height: 110px;
+  margin: auto;
+  border-radius: 3px;
+}
+.drafts strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.history-tools .drafts small {
+  text-align: left;
+}
+.drafts li div div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.history-tools .drafts button {
+  padding: 0 11px;
+  min-height: 44px;
+  font-size: 13px;
+}

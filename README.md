@@ -38,9 +38,10 @@ clears the working session and history.
 Save draft stores one project in this browser at the current site address.
 It includes original photos, any hidden fourth slot, crops, backgrounds
 and styling. Anyone using this browser profile can open it. To resume,
-visit the same address and select Open draft. Save again after changes.
-Delete draft removes the saved copy. Reset also clears the open session
-but does not delete a saved copy. Clearing site data removes the draft.
+open the same address, select Drafts, and open one. You can keep many
+drafts. Save draft changes the open draft, and Save as new makes a copy.
+Each draft can be renamed or deleted. Reset clears the open session but
+does not delete drafts. Clearing site data removes all drafts.
 
 Drag thumbnails or use the arrows to reorder. Photo adjustments apply
 to the selected photo. Customize shows sample templates using your first
