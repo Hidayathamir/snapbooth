@@ -475,3 +475,23 @@ footer {
     width: 100%;
   }
 }
+.history-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.history-tools button {
+  font-size: 14px;
+  padding: 0 14px;
+  border: 1px solid #ffe8c34d;
+}
+.history-tools button:disabled {
+  opacity: 0.5;
+}
+.history-tools small {
+  flex-basis: 100%;
+  text-align: center;
+}
