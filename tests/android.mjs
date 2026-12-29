@@ -147,6 +147,38 @@ try {
   await exported("Download PDF", "Download", /^snapbooth-4R-\d+\.pdf$/, "%PDF-");
   console.log("Android: PNG, GIF and PDF saved to shared folders");
 
+  // Drag a sticker with a real touch on the screen.
+  await click("Comic Book");
+  await click("Add Hearts");
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  await shell("uiautomator dump /sdcard/snapbooth-ui.xml");
+  const view = (await shell("cat /sdcard/snapbooth-ui.xml")).match(
+    /android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]/,
+  );
+  assert(view, "WebView not found on the screen");
+  const centers = () =>
+    page.evaluate(() =>
+      [".sticker", ".stage"].map((name) => {
+        const box = document.querySelector(name).getBoundingClientRect();
+        return [box.x + box.width / 2, box.y + box.height / 2];
+      }),
+    );
+  const ratio = await page.evaluate(() => devicePixelRatio);
+  const [from, to] = await centers();
+  const onScreen = ([x, y]) =>
+    [x * ratio + Number(view[1]), y * ratio + Number(view[2])].map(Math.round);
+  await shell(
+    `input swipe ${[...onScreen(from), ...onScreen(to), 700].join(" ")}`,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const [moved, middle] = await centers();
+  assert(
+    Math.hypot(moved[0] - middle[0], moved[1] - middle[1]) < 12,
+    `Sticker did not follow the finger: ${[from, to, moved, middle]}`,
+  );
+  await shell("screencap -p /sdcard/snapbooth-sticker.png");
+  console.log("Android: sticker moved by touch");
+
   await click("Share via WhatsApp");
   let chooser = false;
   for (let i = 0; i < 20 && !chooser; i++) {

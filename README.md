@@ -44,7 +44,13 @@ but does not delete a saved copy. Clearing site data removes the draft.
 
 Drag thumbnails or use the arrows to reorder. Photo adjustments apply
 to the selected photo. Customize shows sample templates using your first
-two photos. Select a layout, add a caption, and toggle corner stickers.
+two photos. There are 26 templates in four groups. You can change:
+
+- the title, subtitle and colors of a template
+- the layout, photo corners and filter
+- the caption, its font and its colors
+- up to 20 stickers: drag them on the picture, then set size and rotation
+
 PNG saves the full composition. GIF cycles through individual photos
 with your template, caption, stickers and filter at 850 ms per frame.
 

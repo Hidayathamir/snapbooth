@@ -224,7 +224,18 @@ try {
         );
       }
       await click("Classic");
-      assert.equal(await page.locator(".template-grid img").count(), 26);
+      const names = () =>
+        page.locator(".template-grid button").allTextContents();
+      const all = await names();
+      assert.equal(all.length, 26);
+      const grouped = [];
+      for (const group of ["Family", "Couple", "Celebration", "Fun & simple"]) {
+        await click(group);
+        grouped.push(...(await names()));
+      }
+      // Each template is in exactly one group.
+      assert.deepEqual(grouped.sort(), all.sort());
+      await click("All");
       for (const layout of ["Grid", "Polaroid", "Horizontal"]) {
         await click(layout);
         assert.equal(

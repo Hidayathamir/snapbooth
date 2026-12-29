@@ -15,6 +15,37 @@ export const templates: Template[] = [
   "Theater Ticket",
   ...(Object.keys(keepsakes) as Keepsake[]),
 ];
+export const groups: Record<string, Template[]> = {
+  All: templates,
+  Family: [
+    "Family Album",
+    "New Baby",
+    "Mother's Day",
+    "Father's Day",
+    "Sunny Days",
+  ],
+  Couple: [
+    "Love Letter",
+    "Our Story",
+    "Date Night",
+    "Valentine",
+    "Engagement",
+    "Wedding",
+    "Anniversary",
+  ],
+  Celebration: ["Birthday", "Graduation", "Ramadan", "Eid", "Christmas"],
+  "Fun & simple": [
+    "Classic",
+    "Minimal",
+    "Theater Ticket",
+    "Retro Film",
+    "Comic Book",
+    "Newspaper",
+    "Travel Postcard",
+    "Flower Garden",
+    "Autumn",
+  ],
+};
 export const layouts = ["Strip", "Grid", "Horizontal", "Polaroid"] as const;
 export const stickers = {
   Hearts: "♥",

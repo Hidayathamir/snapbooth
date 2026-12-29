@@ -14,6 +14,7 @@ import {
   templates,
   layouts,
   defaults,
+  groups,
   stickers,
   type Placed,
   type Sticker,
@@ -100,6 +101,7 @@ export default function Editor({
     update({ stickers: [...selected, placed] });
     activate(selected.length);
   }
+  const [group, showGroup] = useState("All");
   const [failed, report] = useState<"png" | "gif" | null>(null);
   const [shareError, setShareError] = useState(false);
   const [saved, setSaved] = useState("");
@@ -209,8 +211,19 @@ export default function Editor({
           </button>
         ))}
         <h2>Template</h2>
+        <div role="group" aria-label="Template groups" className="text-sm">
+          {Object.keys(groups).map((name) => (
+            <button
+              key={name}
+              aria-pressed={group === name}
+              onClick={() => showGroup(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
         <div className="template-grid grid grid-cols-2 gap-1 text-sm">
-          {templates.map((name, i) => (
+          {groups[group].map((name) => (
             <button
               key={name}
               disabled={saving}
@@ -221,7 +234,12 @@ export default function Editor({
                   update({ template: name, paper: undefined, ink: undefined });
               }}
             >
-              <img alt="" src={thumbs[i]} width="36" height="64" />
+              <img
+                alt=""
+                src={thumbs[templates.indexOf(name)]}
+                width="36"
+                height="64"
+              />
               {name}
             </button>
           ))}
