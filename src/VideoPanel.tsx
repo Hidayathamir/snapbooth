@@ -54,7 +54,7 @@ export default function VideoPanel({
       else if (await shareFile(blob, name)) tell("");
       else {
         tell("");
-        report("File sharing is unavailable. Use Download video instead.");
+        report("File sharing is unavailable. Use Save video instead.");
       }
     } catch (error) {
       const name = error instanceof Error ? error.name : "";
@@ -81,7 +81,7 @@ export default function VideoPanel({
           disabled={saving}
           onClick={() => run(false)}
         >
-          <Clapperboard /> Download video
+          <Clapperboard /> Save video
         </button>
         <button
           className="secondary"

@@ -618,14 +618,20 @@ function Booth({ reset }: { reset: () => void }) {
                 </div>
               )}
               <button
-                className="primary w-full"
+                className="primary w-full next-step"
                 disabled={photos.length < count || busy}
                 onClick={() => {
                   open(false);
                   edit(true);
                 }}
               >
-                Customize <ArrowRight />
+                {photos.length < count ? (
+                  `Add ${count - photos.length} more photo${count - photos.length > 1 ? "s" : ""}`
+                ) : (
+                  <>
+                    Customize & save <ArrowRight />
+                  </>
+                )}
               </button>
             </aside>
           </section>

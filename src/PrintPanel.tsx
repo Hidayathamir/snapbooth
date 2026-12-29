@@ -105,7 +105,7 @@ export default function PrintPanel({
             page”.
           </p>
           <button className="primary" onClick={download}>
-            {saving ? "Preparing…" : "Download PDF"}
+            {saving ? "Preparing…" : "Save PDF"}
           </button>
           {saved && <p role="status">{saved}</p>}
           {error && (

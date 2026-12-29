@@ -140,8 +140,8 @@ try {
   await page.getByText(/No person found/).waitFor({ timeout: 60000 });
   console.log("Android: full screen and offline background model verified");
 
-  await click("Customize");
-  await page.locator("#tab-Export").dispatchEvent("click");
+  await click("Customize & save");
+  await page.locator("#tab-More").dispatchEvent("click");
   const exported = async (button, folder, pattern, magic) => {
     await click(button);
     await page
@@ -157,20 +157,15 @@ try {
     return file;
   };
   const png = await exported(
-    "Download PNG",
+    "Save photo",
     "Pictures",
     /^snapbooth-.*\.png$/,
     "\x89PNG",
   );
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 3480]);
-  await exported("Download GIF", "Pictures", /^snapbooth-.*\.gif$/, "GIF89a");
+  await exported("Save GIF", "Pictures", /^snapbooth-.*\.gif$/, "GIF89a");
   await page.locator(".print-panel summary").dispatchEvent("click");
-  await exported(
-    "Download PDF",
-    "Download",
-    /^snapbooth-4R-\d+\.pdf$/,
-    "%PDF-",
-  );
+  await exported("Save PDF", "Download", /^snapbooth-4R-\d+\.pdf$/, "%PDF-");
   console.log("Android: PNG, GIF and PDF saved to shared folders");
 
   // Drag a sticker with a real touch on the screen.
@@ -206,9 +201,9 @@ try {
   console.log("Android: sticker moved by touch");
 
   assert.equal(await page.locator(".sticker").count(), 1);
-  await page.locator("#tab-Export").dispatchEvent("click");
+  await page.locator("#tab-More").dispatchEvent("click");
   const began = Date.now();
-  await click("Download video");
+  await click("Save video");
   await page
     .getByRole("status")
     .filter({ hasText: "Saved to Movies/Snapbooth." })
@@ -221,7 +216,7 @@ try {
   assert.equal(film.toString("latin1", 4, 8), "ftyp");
   console.log(`Android: video strip saved (${Date.now() - began} ms)`);
 
-  await click("Share via WhatsApp");
+  await click("Share");
   let chooser = false;
   for (let i = 0; i < 20 && !chooser; i++) {
     chooser = /mCurrentFocus=.*(Chooser|Resolver)/.test(
@@ -289,7 +284,7 @@ try {
   console.log("Android: drafts saved, listed and opened with clips");
 
   // The system closes the app, and the last session comes back.
-  await click("Customize");
+  await click("Customize & save");
   await page.locator("#tab-Text").dispatchEvent("click");
   await page.getByLabel("Caption", { exact: true }).fill("Auto-saved");
   const pixels = () =>

@@ -34,7 +34,7 @@ Use the same button or Escape to return. Closing the camera or completing
 the strip also exits full screen. Browsers without native full screen
 use the available window.
 Choose three or four slots. Select a thumbnail to replace it. Select
-Customize to change the filter and frame, then download the PNG.
+Customize to change the filter and frame, then select Save photo.
 Back to photos keeps the styling. Undo and Redo cover recent photo and
 design changes (up to 20 steps, fewer for large photos). Reset or reload
 clears the working session and history.
@@ -64,19 +64,19 @@ the app, select Continue at the next start. Reset removes this copy. The
 website does not do this, because other people can use the same browser.
 
 Turn on Video clip at the camera to record the last 3 seconds before each
-photo. Customize then shows Download video and Share video. The clips play
+photo. Customize → More then shows Save video and Share video. The clips play
 together in the strip, with your crops, colors and background, and stop on
 the finished photos. The video is an MP4 without sound. It needs a browser
 with WebCodecs. Clips stay on your device and are saved in drafts.
 
-Select Share via WhatsApp to open the device share menu with the finished
+Select Share to open the device share menu with the finished
 PNG. Choose WhatsApp and a recipient, then confirm in WhatsApp. This needs
 a secure browser context and file sharing support. If WhatsApp is missing,
-download the PNG and attach it to a chat. No public photo link is created.
+save the photo and attach it to a chat. No public photo link is created.
 
 In Customize, open Print layout. Choose 4R (4 × 6 inches), 5R (5 × 7
 inches), or A4. Preview one, two, or four copies with optional cut marks.
-Download the PDF and print at actual size on matching paper. Snapbooth
+Save the PDF and print at actual size on matching paper. Snapbooth
 selects the page orientation and reserves 8 mm margins around the photos.
 
 Run `npm test`, `npm run build`, then `npm run preview` to check the build.

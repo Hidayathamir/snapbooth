@@ -37,7 +37,7 @@ const colors = {
   Cherry: "#b51e39",
 } as const;
 
-const tabNames = ["Template", "Text", "Photo", "Stickers", "Export"] as const;
+const tabNames = ["Template", "Text", "Photo", "Stickers", "More"] as const;
 type Tab = (typeof tabNames)[number];
 
 export default function Editor({
@@ -59,6 +59,13 @@ export default function Editor({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const file = useRef<HTMLInputElement>(null);
+  const section = useRef<HTMLElement>(null);
+  // On a phone, start at the picture, so more of the choices are visible.
+  useEffect(() => {
+    if (!matchMedia("(max-width: 760px)").matches) return;
+    section.current?.scrollIntoView();
+    return () => scrollTo(0, 0);
+  }, []);
   const {
     template,
     date,
@@ -150,6 +157,7 @@ export default function Editor({
   async function share() {
     lock(true);
     setShareError(false);
+    setSaved("");
     report(null);
     try {
       const name = `snapbooth-${Date.now()}.png`;
@@ -199,13 +207,15 @@ export default function Editor({
   async function download(format: "png" | "gif") {
     lock(true);
     setSaved("");
+    setShareError(false);
     try {
       const blob =
         format === "gif"
           ? await (await import("./animation")).animation(shots, options)
           : await png();
       const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-      setSaved(await saveFile(blob, `snapbooth-${timestamp}.${format}`));
+      const folder = await saveFile(blob, `snapbooth-${timestamp}.${format}`);
+      setSaved(folder || (format === "png" ? "Photo saved." : "GIF saved."));
       report(null);
     } catch {
       report(format);
@@ -214,7 +224,7 @@ export default function Editor({
     }
   }
   return (
-    <section className="booth editor">
+    <section className="booth editor" ref={section}>
       <div className="print-preview">
         <div className="stage">
           <canvas ref={canvas} aria-label="Finished photo strip" />
@@ -572,53 +582,46 @@ export default function Editor({
             </p>
           )}
         </div>
-        <div {...panel("Export")}>
-          <div className="flex gap-3 flex-wrap mt-6">
-            <button
-              className="primary"
-              disabled={saving}
-              onClick={() => download("png")}
-            >
-              <Download />
-              {saving ? "Saving…" : failed === "png" ? "Retry" : "Download PNG"}
-            </button>
-            <button
-              className="secondary"
-              disabled={saving}
-              onClick={() => download("gif")}
-            >
-              {failed === "gif" ? "Retry GIF" : "Download GIF"}
-            </button>
-          </div>
-          <p className="text-sm mt-3">
-            GIFs loop through the photos one at a time.
-          </p>
-          {saved && <p role="status">{saved}</p>}
-          {failed && <p role="alert">Could not save the strip. Try again.</p>}
-          <button
-            className="secondary mt-4 w-full"
-            disabled={saving}
-            onClick={share}
-          >
-            <Share2 /> Share via WhatsApp
-          </button>
-          {shareError ? (
-            <p role="status" className="text-sm mt-2">
-              File sharing is unavailable. Tap Download PNG, then attach the
-              saved image in WhatsApp.
-            </p>
-          ) : (
-            <p className="text-sm mt-2">
-              Choose WhatsApp in the share menu to send the finished PNG.
-            </p>
-          )}
+        <div {...panel("More")}>
           <VideoPanel
             shots={originals}
             options={options}
             saving={saving}
             lock={lock}
           />
+          <h2>GIF</h2>
+          <button
+            className="secondary"
+            disabled={saving}
+            onClick={() => download("gif")}
+          >
+            {failed === "gif" ? "Retry GIF" : "Save GIF"}
+          </button>
+          <p className="text-sm mt-2">
+            The GIF shows the photos one at a time.
+          </p>
           <PrintPanel source={canvas} saving={saving} lock={lock} />
+        </div>
+        <div className="save-bar">
+          {saved && <p role="status">{saved}</p>}
+          {failed && <p role="alert">Could not save. Try again.</p>}
+          {shareError && (
+            <p role="status">
+              File sharing is unavailable. Tap Save photo, then attach the photo
+              in WhatsApp.
+            </p>
+          )}
+          <button
+            className="primary"
+            disabled={saving}
+            onClick={() => download("png")}
+          >
+            <Download />
+            {saving ? "Working…" : failed === "png" ? "Retry" : "Save photo"}
+          </button>
+          <button className="secondary" disabled={saving} onClick={share}>
+            <Share2 /> Share
+          </button>
         </div>
       </div>
     </section>

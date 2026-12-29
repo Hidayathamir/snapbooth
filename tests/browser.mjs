@@ -88,7 +88,7 @@ try {
       await page.locator("video").waitFor({ state: "detached" });
       // The first photo has no clip, and the other three have one.
       assert.equal(await page.locator(".clip-mark").count(), 3);
-      await click("Customize");
+      await click("Customize & save");
       const inspect = async (path) => {
         const data = await readFile(path);
         assert.equal(data.toString("ascii", 4, 8), "ftyp");
@@ -131,7 +131,7 @@ try {
       };
       const videoEvent = page.waitForEvent("download", { timeout: 60000 });
       const began = Date.now();
-      await click("Download video");
+      await click("Save video");
       const film = await videoEvent;
       console.log("video made in", Date.now() - began, "ms");
       assert.match(film.suggestedFilename(), /^snapbooth-\d+\.mp4$/);
@@ -178,7 +178,7 @@ try {
         !document.querySelector(".viewfinder.expanded"),
     );
     await click("Reset");
-    assert(await page.getByText("Customize").isDisabled());
+    assert(await page.getByText("Add 4 more photos").isDisabled());
     const upload = async (...colors) => {
       const files = colors.map((color) => {
         const buffer = Buffer.from(
@@ -236,7 +236,7 @@ try {
     assert.deepEqual(await sample(), [255, 0, 0, 255]);
     for (const count of [3, 4]) {
       await click(`${count} photos`);
-      await click("Customize");
+      await click("Customize & save");
       const pixel = (y) =>
         page
           .locator("canvas")
@@ -320,9 +320,9 @@ try {
       await page.locator("#tab-Template").press("ArrowLeft");
       assert.equal(
         await page.locator("[role=tabpanel]:visible").getAttribute("id"),
-        "panel-Export",
+        "panel-More",
       );
-      for (const name of ["Text", "Photo", "Stickers", "Export"]) {
+      for (const name of ["Text", "Photo", "Stickers", "More"]) {
         await page.locator(`#tab-${name}`).click();
         assert.equal(await page.locator("[role=tabpanel]:visible").count(), 1);
         if (count === 3)
@@ -354,7 +354,7 @@ try {
       await (await field("Caption")).fill("Our day");
       await click("Add Hearts");
       const gifEvent = page.waitForEvent("download");
-      await click("Download GIF");
+      await click("Save GIF");
       const gifData = await readFile(await (await gifEvent).path());
       assert.equal(gifData.toString("ascii", 0, 6), "GIF89a");
       assert.equal(gifData.readUInt16LE(6), 600);
@@ -372,7 +372,7 @@ try {
           cb(null);
         };
       });
-      await click("Download PNG");
+      await click("Save photo");
       const event = page.waitForEvent("download");
       await click("Retry");
       const download = await event;
@@ -398,13 +398,13 @@ try {
           bitmap.close();
         };
       });
-      await click("Share via WhatsApp");
+      await click("Share");
       await page.getByText(/File sharing is unavailable/).waitFor();
       assert.equal(await page.evaluate(() => window.shared), undefined);
       await page.evaluate(() => {
         navigator.canShare = () => true;
       });
-      await click("Share via WhatsApp");
+      await click("Share");
       await page.waitForFunction(() => !!window.shared);
       assert.deepEqual(await page.evaluate(() => window.shared), [
         1,
@@ -417,7 +417,7 @@ try {
           throw new DOMException("Cancelled", "AbortError");
         };
       });
-      await click("Share via WhatsApp");
+      await click("Share");
       await page.waitForFunction(
         () => !document.querySelector(".editor button").disabled,
       );
@@ -435,7 +435,7 @@ try {
         .getByLabel("Copies per page")
         .selectOption(String(count === 3 ? 4 : 2));
       const pdfEvent = page.waitForEvent("download");
-      await click("Download PDF");
+      await click("Save PDF");
       const pdf = await pdfEvent;
       assert.match(pdf.suggestedFilename(), /^snapbooth-(A4|4R)-\d+\.pdf$/);
       const body = (await readFile(await pdf.path())).toString("latin1");
@@ -448,7 +448,7 @@ try {
       );
       await click("Back to photos");
     }
-    await click("Customize");
+    await click("Customize & save");
     await click("Love Letter");
     const image = () =>
       page.locator(".print-preview canvas").evaluate((c) => c.toDataURL());

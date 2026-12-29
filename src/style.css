@@ -768,3 +768,39 @@ button.clip-control[aria-pressed="true"]:enabled {
 .tabs button[aria-selected="true"]:hover {
   background: white;
 }
+/* Saving is the last step of every visit, so its buttons stay on the screen. */
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid #ffe8c34d;
+  background: #45120f;
+}
+.save-bar p {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 14px;
+}
+.editor .save-bar button {
+  width: 100%;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .next-step:enabled {
+    position: sticky;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    z-index: 3;
+  }
+}
+/* An open keyboard leaves little space. */
+@media (max-height: 480px) {
+  .save-bar,
+  .next-step:enabled {
+    position: static;
+  }
+}
